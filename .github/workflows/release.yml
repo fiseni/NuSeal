@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Required by NuGet trusted publishing (OIDC).
     if: "!contains(github.event.release.tag_name, 'nuseal-v') && !contains(github.event.release.tag_name, 'nuseal-generator-v')"
 
     steps:
