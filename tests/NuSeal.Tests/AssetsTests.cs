@@ -24,10 +24,10 @@ public sealed class AssetsTests : IDisposable
 
               <ItemGroup>
             <Pem_{_packageToken} Include="
-            {_publicKeyPem}
+            {PublicKeyPem}
             " ProductName="ProductA" />
             <Pem_{_packageToken} Include="
-            {_publicKeyPem}
+            {PublicKeyPem}
             " ProductName="ProductB" />
               </ItemGroup>
 
@@ -443,10 +443,10 @@ public sealed class AssetsTests : IDisposable
 
     private static PemData[] GeneratePemData(params string[] productNames)
     {
-        return productNames.Select(productName => new PemData(productName, _publicKeyPem)).ToArray();
+        return productNames.Select(productName => new PemData(productName, PublicKeyPem)).ToArray();
     }
 
-    private const string _publicKeyPem = """
+    private const string PublicKeyPem = """
         -----BEGIN PUBLIC KEY-----
         MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
         +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa

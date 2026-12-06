@@ -305,10 +305,10 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
 
               <ItemGroup>
             <Pem_{packageToken} Include="
-            {_publicKeyPem}
+            {PublicKeyPem}
             " ProductName="ProductA" />
             <Pem_{packageToken} Include="
-            {_publicKeyPem}
+            {PublicKeyPem}
             " ProductName="ProductB" />
               </ItemGroup>
 
@@ -379,7 +379,7 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
         _buildEngine.Errors.Should().BeEmpty();
     }
 
-    private const string _publicKeyPem = """
+    private const string PublicKeyPem = """
         -----BEGIN PUBLIC KEY-----
         MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
         +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa
@@ -396,7 +396,7 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
         return productNames.Select(productName =>
         {
             var path = Path.Combine(_testDirectory, $"{Guid.NewGuid()}.pem");
-            File.WriteAllText(path, _publicKeyPem);
+            File.WriteAllText(path, PublicKeyPem);
             var taskItem = new TaskItem(path);
             if (!string.IsNullOrWhiteSpace(productName))
             {

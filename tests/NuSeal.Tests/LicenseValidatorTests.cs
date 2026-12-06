@@ -9,7 +9,7 @@ namespace Tests;
 
 public sealed class LicenseValidatorTests
 {
-    private const string _productName = "TestProduct";
+    private const string ProductName = "TestProduct";
     private readonly RsaKeyPair _keyPair;
 
     public LicenseValidatorTests()
@@ -20,7 +20,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsValid_GivenValidLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var validLicense = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, validLicense);
@@ -31,8 +31,8 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsValid_GivenValidLicenseWithDifferentProductCase()
     {
-        var pemData = new PemData(_productName.ToUpper(), _keyPair.PublicKeyPem);
-        var validLicense = GenerateLicense(productName: _productName.ToLower());
+        var pemData = new PemData(ProductName.ToUpper(), _keyPair.PublicKeyPem);
+        var validLicense = GenerateLicense(productName: ProductName.ToLower());
 
         var result = LicenseValidator.Validate(pemData, validLicense);
 
@@ -42,7 +42,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsValid_GivenExpiredLicenseWithinClockSkew()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var expiredLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddDays(-10),
             expirationDate: DateTimeOffset.UtcNow.AddMinutes(-1));
@@ -55,7 +55,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsValid_GivenFutureLicenseWithinClockSkew()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var futureLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddMinutes(1),
             expirationDate: DateTimeOffset.UtcNow.AddDays(20));
@@ -68,7 +68,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenFutureLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var futureLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddDays(10),
             expirationDate: DateTimeOffset.UtcNow.AddDays(20));
@@ -81,7 +81,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsExpiredOutsideGracePeriod_GivenExpiredLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var expiredLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddDays(-10),
             expirationDate: DateTimeOffset.UtcNow.AddDays(-1));
@@ -94,7 +94,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsExpiredOutsideGracePeriod_GivenExpiredLicenseOutsideGracePeriod()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var expiredLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddDays(-20),
             expirationDate: DateTimeOffset.UtcNow.AddDays(-10),
@@ -108,7 +108,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsExpiredWithinGracePeriod_GivenExpiredLicenseWithinGracePeriod()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var expiredLicense = GenerateLicense(
             startDate: DateTimeOffset.UtcNow.AddDays(-10),
             expirationDate: DateTimeOffset.UtcNow.AddDays(-2),
@@ -122,7 +122,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenNoStartDate()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var license = GenerateLicense(
             includeStartDate: false);
 
@@ -134,7 +134,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenNoEndDate()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var license = GenerateLicense(
             includeEndDate: false);
 
@@ -146,7 +146,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenLicenseWithDifferentProductName()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var licenseWithDifferentProduct = GenerateLicense(productName: "DifferentProduct");
 
         var result = LicenseValidator.Validate(pemData, licenseWithDifferentProduct);
@@ -157,7 +157,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenLicenseWithMissingProductClaim()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var licenseWithoutProductClaim = GenerateLicense(includeProductName: false);
 
         var result = LicenseValidator.Validate(pemData, licenseWithoutProductClaim);
@@ -169,7 +169,7 @@ public sealed class LicenseValidatorTests
     public void ReturnsInvalid_GivenInvalidPem()
     {
         var invalidPublicKeyPem = "invalid-public-key-pem";
-        var pemData = new PemData(_productName, invalidPublicKeyPem);
+        var pemData = new PemData(ProductName, invalidPublicKeyPem);
         var license = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, license);
@@ -180,7 +180,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenMissingAlgHeader()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var license = GenerateJwtWithoutAlg();
 
         var result = LicenseValidator.Validate(pemData, license);
@@ -191,7 +191,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenInvalidLicenseFormat()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var invalidLicense = "not-a-valid-jwt-token";
 
         var result = LicenseValidator.Validate(pemData, invalidLicense);
@@ -202,7 +202,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenLicenseSignedWithDifferentKey()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var differentKeyPair = GenerateRsaKeyPair();
         var licenseSignedWithDifferentKey = GenerateLicense(differentKeyPair.PrivateKeyPem);
 
@@ -214,7 +214,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenTamperedPayload()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var parts = GenerateValidLicense().Split('.');
         var otherPayload = GenerateLicense(GenerateRsaKeyPair().PrivateKeyPem).Split('.')[1];
         var tamperedLicense = $"{parts[0]}.{otherPayload}.{parts[2]}";
@@ -227,7 +227,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenTamperedSignature()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
         var parts = GenerateValidLicense().Split('.');
         var signature = parts[2].ToCharArray();
         signature[10] = signature[10] == 'A' ? 'B' : 'A';
@@ -243,7 +243,7 @@ public sealed class LicenseValidatorTests
     {
         using var rsa = RSA.Create();
         rsa.ImportFromPem(_keyPair.PrivateKeyPem);
-        var pemData = new PemData(_productName, rsa.ExportRSAPublicKeyPem());
+        var pemData = new PemData(ProductName, rsa.ExportRSAPublicKeyPem());
         var validLicense = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, validLicense);
@@ -256,7 +256,7 @@ public sealed class LicenseValidatorTests
     {
         // That's how the task receives it. The PEM is kept in an XML attribute, where new lines end up as spaces.
         var publicKeyPem = _keyPair.PublicKeyPem.Replace("\r", "").Replace("\n", " ");
-        var pemData = new PemData(_productName, publicKeyPem);
+        var pemData = new PemData(ProductName, publicKeyPem);
         var validLicense = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, validLicense);
@@ -267,7 +267,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenPrivateKeyAsPublicKey()
     {
-        var pemData = new PemData(_productName, _keyPair.PrivateKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PrivateKeyPem);
         var validLicense = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, validLicense);
@@ -278,7 +278,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenNullPublicKey()
     {
-        var pemData = new PemData(_productName, null!);
+        var pemData = new PemData(ProductName, null!);
         var license = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, license);
@@ -289,7 +289,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenEmptyPublicKey()
     {
-        var pemData = new PemData(_productName, "");
+        var pemData = new PemData(ProductName, "");
         var license = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, license);
@@ -300,7 +300,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenWhitespacePublicKey()
     {
-        var pemData = new PemData(_productName, "   ");
+        var pemData = new PemData(ProductName, "   ");
         var license = GenerateValidLicense();
 
         var result = LicenseValidator.Validate(pemData, license);
@@ -344,7 +344,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenNullLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
 
         var result = LicenseValidator.Validate(pemData, null!);
 
@@ -354,7 +354,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenEmptyLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
 
         var result = LicenseValidator.Validate(pemData, "");
 
@@ -364,7 +364,7 @@ public sealed class LicenseValidatorTests
     [Fact]
     public void ReturnsInvalid_GivenWhitespaceLicense()
     {
-        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var pemData = new PemData(ProductName, _keyPair.PublicKeyPem);
 
         var result = LicenseValidator.Validate(pemData, "   ");
 
@@ -385,13 +385,13 @@ public sealed class LicenseValidatorTests
               "seats": 2.5,
               "trial": false,
               "edition": null,
-              "product": "{{_productName}}",
+              "product": "{{ProductName}}",
               "nbf": {{now.AddDays(-1).ToUnixTimeSeconds()}},
               "exp": {{now.AddDays(1).ToUnixTimeSeconds()}}
             }
             """);
 
-        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+        var result = LicenseValidator.Validate(new PemData(ProductName, _keyPair.PublicKeyPem), license);
 
         result.Should().Be(LicenseValidationResult.Valid);
     }
@@ -407,7 +407,7 @@ public sealed class LicenseValidatorTests
     {
         var license = SignLicense(ValidPayload(), header: $$"""{"alg":"{{alg}}","typ":"JWT"}""");
 
-        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+        var result = LicenseValidator.Validate(new PemData(ProductName, _keyPair.PublicKeyPem), license);
 
         result.ToString().Should().Be(expected);
     }
@@ -424,7 +424,7 @@ public sealed class LicenseValidatorTests
     {
         var license = SignLicense(ValidPayload(), header);
 
-        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+        var result = LicenseValidator.Validate(new PemData(ProductName, _keyPair.PublicKeyPem), license);
 
         result.Should().Be(LicenseValidationResult.Invalid);
     }
@@ -454,7 +454,7 @@ public sealed class LicenseValidatorTests
             .Replace("{nbf}", now.AddDays(-1).ToUnixTimeSeconds().ToString())
             .Replace("{exp}", now.AddDays(1).ToUnixTimeSeconds().ToString()));
 
-        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+        var result = LicenseValidator.Validate(new PemData(ProductName, _keyPair.PublicKeyPem), license);
 
         result.Should().Be(LicenseValidationResult.Invalid);
     }
@@ -473,14 +473,14 @@ public sealed class LicenseValidatorTests
         var now = DateTimeOffset.UtcNow;
         var license = SignLicense($$"""
             {
-              "product": "{{_productName}}",
+              "product": "{{ProductName}}",
               "nbf": {{now.AddDays(-30).ToUnixTimeSeconds()}},
               "exp": {{now.AddDays(-5).ToUnixTimeSeconds()}},
               "grace_period_days": {{gracePeriodDays}}
             }
             """);
 
-        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+        var result = LicenseValidator.Validate(new PemData(ProductName, _keyPair.PublicKeyPem), license);
 
         result.ToString().Should().Be(expected);
     }
@@ -488,7 +488,7 @@ public sealed class LicenseValidatorTests
     private string ValidPayload()
     {
         var now = DateTimeOffset.UtcNow;
-        return $$"""{"product":"{{_productName}}","nbf":{{now.AddDays(-1).ToUnixTimeSeconds()}},"exp":{{now.AddDays(1).ToUnixTimeSeconds()}}}""";
+        return $$"""{"product":"{{ProductName}}","nbf":{{now.AddDays(-1).ToUnixTimeSeconds()}},"exp":{{now.AddDays(1).ToUnixTimeSeconds()}}}""";
     }
 
     // Creates a properly signed license with arbitrary content.
@@ -533,7 +533,7 @@ public sealed class LicenseValidatorTests
 
         if (includeProductName is true)
         {
-            claims.Add(new("product", productName ?? _productName));
+            claims.Add(new("product", productName ?? ProductName));
         }
 
         if (gracePeriodDays.HasValue)
