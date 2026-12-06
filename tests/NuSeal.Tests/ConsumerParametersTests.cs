@@ -13,7 +13,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: null,
-            validationScope: null);
+            validationScope: null,
+            bannerOnInvalidLicense: null);
 
         parameters.ValidationMode.Should().Be("Error");
         parameters.ValidationScope.Should().Be("Direct");
@@ -33,7 +34,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: "Error",
-            validationScope: "Transitive");
+            validationScope: "Transitive",
+            bannerOnInvalidLicense: null);
 
         parameters.PropsFile.Should().BeNull();
         parameters.TargetsFile.Should().BeNull();
@@ -51,7 +53,8 @@ public sealed class ConsumerParametersTests
             propsFile: "",
             targetsFile: "  ",
             validationMode: "Error",
-            validationScope: "Transitive");
+            validationScope: "Transitive",
+            bannerOnInvalidLicense: null);
 
         parameters.PropsFile.Should().BeNull();
         parameters.TargetsFile.Should().BeNull();
@@ -68,7 +71,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: "Error",
-            validationScope: "Transitive");
+            validationScope: "Transitive",
+            bannerOnInvalidLicense: null);
 
         var token = PackageAssembly.GetToken("My.Complex.Package.Id");
         parameters.PackageToken.Should().Be(token);
@@ -96,7 +100,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: inputValidationMode,
-            validationScope: inputValidationScope);
+            validationScope: inputValidationScope,
+            bannerOnInvalidLicense: null);
 
         parameters.ValidationMode.Should().Be(expectedMode);
         parameters.ValidationScope.Should().Be(expectedScope);
@@ -119,7 +124,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: null,
-            validationScope: "transitive");
+            validationScope: "transitive",
+            bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be(
             "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And '$(ProductLicense)' != 'AGPL-3.0' And '$(ProductLicense)' != 'MIT'\"");
@@ -146,7 +152,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: null,
-            validationScope: "transitive");
+            validationScope: "transitive",
+            bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be(
             "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And '$(Product1License)' != 'AGPL-3.0' And '$(Product1License)' != 'MIT' And '$(Product2License)' != 'GPL-3.0'\"");
@@ -168,7 +175,8 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: null,
-            validationScope: null);
+            validationScope: null,
+            bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be(
             "Condition=\"('$(Configuration)' == 'Release') And '$(ProductLicense)' != 'AGPL-3.0' And '$(ProductLicense)' != 'MIT'\"");
@@ -204,10 +212,88 @@ public sealed class ConsumerParametersTests
             propsFile: null,
             targetsFile: null,
             validationMode: null,
-            validationScope: null);
+            validationScope: null,
+            bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be("Condition=\"'$(Acme_ToolkitLicense)' != 'MIT'\"");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("  \r\n  \n\t")]
+    public void BannerOnInvalidLicense_IsEmpty_GivenNoBanner(string? banner)
+    {
+        var parameters = CreateParametersWithBanner(banner);
+
+        parameters.BannerOnInvalidLicense.Should().BeEmpty();
+    }
+
+    // The banner is a multi-line property in the project file of the author, indented as the rest of the file.
+    [Fact]
+    public void BannerOnInvalidLicense_HasNoSurroundingBlankLinesAndNoIndentation()
+    {
+        var banner = """
+
+                  +---------+
+                  |   Buy   |
+                  +---------+
+
+                    https://example.com
+              
+            """;
+
+        var parameters = CreateParametersWithBanner(banner);
+
+        var expected = string.Join(Environment.NewLine, "+---------+", "|   Buy   |", "+---------+", "", "https://example.com");
+        parameters.BannerOnInvalidLicense.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Single line", "Single line")]
+    [InlineData("   Single line   ", "Single line")]
+    [InlineData("Line 1\nLine 2", "Line 1\nLine 2")]
+    [InlineData("Line 1\r\nLine 2", "Line 1\nLine 2")]
+    [InlineData("Line 1\rLine 2", "Line 1\nLine 2")]
+    [InlineData("\r\n\r\n  Line 1  \r\n  Line 2\t\r\n\r\n", "Line 1\nLine 2")]
+    [InlineData("  Line 1\n    Line 2\n Line 3", "Line 1\nLine 2\nLine 3")]
+    [InlineData("\tLine 1\n\t\tLine 2", "Line 1\nLine 2")]
+    [InlineData("  Line 1\n\n  Line 2", "Line 1\n\nLine 2")]
+    [InlineData("  Line 1\n      \n  Line 2", "Line 1\n\nLine 2")]
+    [InlineData("  |  Boxed  |  \n", "|  Boxed  |")]
+    [InlineData("  A & B <c>\n  100% $(P) @(I)", "A &amp; B &lt;c&gt;\n100%25 %24(P) %40(I)")]
+    public void NormalizeBanner_ReturnsTrimmedAndEscapedLines(string banner, string expected)
+    {
+        var result = ConsumerParameters.NormalizeBanner(banner);
+
+        result.Should().Be(expected.Replace("\n", Environment.NewLine));
+    }
+
+    [Theory]
+    [InlineData("Plain text, with 'quotes' and \"double quotes\"; and {braces}.", "Plain text, with 'quotes' and \"double quotes\"; and {braces}.")]
+    [InlineData("$(Property) @(Item) %(Metadata)", "%24(Property) %40(Item) %25(Metadata)")]
+    [InlineData("100% %24 %25", "100%25 %2524 %2525")]
+    [InlineData("<a href=\"x\">A & B</a>", "&lt;a href=\"x\"&gt;A &amp; B&lt;/a&gt;")]
+    [InlineData("&amp; ]]>", "&amp;amp; ]]&gt;")]
+    public void EscapeMsBuildString_EscapesTheSpecialCharactersOfMSBuildAndXml(string value, string expected)
+    {
+        var result = ConsumerParameters.EscapeMsBuildString(value);
+
+        result.Should().Be(expected);
+    }
+
+    private static ConsumerParameters CreateParametersWithBanner(string? banner)
+        => new(
+            outputPath: "path/to/output",
+            packageId: "Prefix.PackageId",
+            pems: [new PemData("Product", "public-key")],
+            condition: null,
+            propsFile: null,
+            targetsFile: null,
+            validationMode: null,
+            validationScope: null,
+            bannerOnInvalidLicense: banner);
 
     [Fact]
     public void Constructor_SetsPropertiesCorrectly()
@@ -229,7 +315,8 @@ public sealed class ConsumerParametersTests
             propsFile: propsFile,
             targetsFile: targetsFile,
             validationMode: validationMode,
-            validationScope: validationScope);
+            validationScope: validationScope,
+            bannerOnInvalidLicense: null);
 
         parameters.OutputPath.Should().Be(outputPath);
         parameters.PackageId.Should().Be(packageId);

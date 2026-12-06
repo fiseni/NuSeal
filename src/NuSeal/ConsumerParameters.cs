@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -14,7 +15,8 @@ internal class ConsumerParameters
         string? propsFile,
         string? targetsFile,
         string? validationMode,
-        string? validationScope)
+        string? validationScope,
+        string? bannerOnInvalidLicense)
     {
         OutputPath = outputPath;
         PackageId = packageId;
@@ -25,6 +27,7 @@ internal class ConsumerParameters
         Options = new NuSealOptions(validationMode, validationScope);
         ValidationMode = Options.ValidationMode.ToString();
         ValidationScope = Options.ValidationScope.ToString();
+        BannerOnInvalidLicense = NormalizeBanner(bannerOnInvalidLicense);
 
         PackageToken = PackageAssembly.GetToken(packageId);
         PackageAssemblyName = PackageAssembly.GetAssemblyName(packageId);
@@ -69,10 +72,35 @@ internal class ConsumerParameters
     public string? TargetsFile { get; }
     public string ValidationMode { get; }
     public string ValidationScope { get; }
+    public string BannerOnInvalidLicense { get; }
     public string PackageToken { get; }
     public string PackageAssemblyName { get; }
     public string PackageTaskName { get; }
     public NuSealOptions Options { get; }
+
+    internal static string NormalizeBanner(string? banner)
+    {
+        if (string.IsNullOrWhiteSpace(banner))
+            return "";
+
+        var lines = EscapeMsBuildString(banner!)
+            .Replace("\r\n", "\n").Replace('\r', '\n')
+            .Split('\n')
+            .Select(x => x.Trim());
+
+        return string.Join(Environment.NewLine, lines).Trim();
+    }
+
+    internal static string EscapeMsBuildString(string value)
+    {
+        return value
+            .Replace("%", "%25")
+            .Replace("$", "%24")
+            .Replace("@", "%40")
+            .Replace("&", "&amp;")
+            .Replace("<", "&lt;")
+            .Replace(">", "&gt;");
+    }
 
     // The name of the property the end users set to declare one of the allowed licenses.
     // MSBuild property names may contain only letters, digits, underscores and hyphens, and can't start with a digit or a hyphen.

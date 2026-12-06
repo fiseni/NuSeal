@@ -21,7 +21,8 @@
         ConsumerPropsFile="$(NuSealIncludePropsFile)"
         ConsumerTargetsFile="$(NuSealIncludeTargetsFile)"
         ValidationMode ="$(NuSealValidationMode)"
-        ValidationScope ="$(NuSealValidationScope)">
+        ValidationScope ="$(NuSealValidationScope)"
+        BannerOnInvalidLicense="$(NuSealBannerOnInvalidLicense)">
       <Output TaskParameter="NuSealPackageAssembly" PropertyName="NuSealPackageAssembly" />
     </NuSeal.GenerateConsumerAssetsTask>
 
