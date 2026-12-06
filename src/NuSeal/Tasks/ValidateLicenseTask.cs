@@ -6,10 +6,9 @@ using System.Linq;
 
 namespace NuSeal;
 
-// The name of the class ends with a placeholder (see NuSealMetadata.PackageTokenPlaceholder).
-// It is replaced with the token of the package in the assembly created for each protected package (see PackageAssembly).
+// The token of the package is appended to the name of this class in the assembly created for each protected package (see PackageAssembly).
 // So, the name of the task is unique per package, and the packages of different authors never run each other's task.
-public partial class ValidateLicenseTask_PackageToken0000 : Task
+public partial class ValidateLicenseTask : Task
 {
     public string TargetAssemblyPath { get; set; } = "";
     public string ProjectDirectory { get; set; } = "";

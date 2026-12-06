@@ -1,8 +1,8 @@
 ﻿using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using System.Text;
 
 namespace Tests;
 
@@ -22,12 +22,11 @@ public sealed class PackageAssemblyTests : IDisposable
     [InlineData("Author.Package")]
     [InlineData("a")]
     [InlineData("Some.Very.Long.Package.Id.Some.Very.Long.Package.Id.Some.Very.Long.Package.Id.Some.Very.Long.Package.Id")]
-    public void GetToken_ReturnsLowercaseHexWithTheLengthOfThePlaceholder(string packageId)
+    public void GetToken_ReturnsLowercaseHex(string packageId)
     {
         var token = PackageAssembly.GetToken(packageId);
 
-        token.Should().MatchRegex("^[0-9a-f]+$");
-        token.Should().HaveLength(NuSealMetadata.PackageTokenPlaceholder.Length);
+        token.Should().MatchRegex("^[0-9a-f]{16}$");
     }
 
     [Fact]
@@ -72,17 +71,6 @@ public sealed class PackageAssemblyTests : IDisposable
     }
 
     [Fact]
-    public void Create_ReturnsAssemblyOfSameSizeWithoutPlaceholder()
-    {
-        var result = PackageAssembly.Create(_nuSealAssembly, "Author.Package");
-
-        result.Should().HaveCount(_nuSealAssembly.Length);
-        result.Should().NotEqual(_nuSealAssembly);
-        Contains(result, Encoding.UTF8.GetBytes(NuSealMetadata.PackageTokenPlaceholder)).Should().BeFalse();
-        Contains(result, Encoding.Unicode.GetBytes(NuSealMetadata.PackageTokenPlaceholder)).Should().BeFalse();
-    }
-
-    [Fact]
     public void Create_DoesNotAlterTheInput()
     {
         var input = (byte[])_nuSealAssembly.Clone();
@@ -102,7 +90,7 @@ public sealed class PackageAssemblyTests : IDisposable
     }
 
     [Fact]
-    public void Create_Throws_GivenAssemblyWithoutPlaceholder()
+    public void Create_Throws_GivenAssemblyThatIsNotTheNuSealAssembly()
     {
         var packageAssembly = PackageAssembly.Create(_nuSealAssembly, "Author.Package");
 
@@ -124,7 +112,7 @@ public sealed class PackageAssemblyTests : IDisposable
         assembly.GetName().Version.Should().Be(typeof(GenerateConsumerAssetsTask).Assembly.GetName().Version);
         assembly.ManifestModule.ScopeName.Should().Be($"{assembly.GetName().Name}.dll");
         assembly.GetType($"NuSeal.ValidateLicenseTask_{token}").Should().NotBeNull();
-        assembly.GetTypes().Should().NotContain(x => x.FullName!.Contains(NuSealMetadata.PackageTokenPlaceholder));
+        assembly.GetType($"NuSeal.{nameof(ValidateLicenseTask)}").Should().BeNull();
     }
 
     [Fact]
@@ -138,6 +126,114 @@ public sealed class PackageAssemblyTests : IDisposable
 
         loaded1.Assembly.GetName().Name.Should().NotBe(loaded2.Assembly.GetName().Name);
         taskName1.Should().NotBe(taskName2);
+    }
+
+    // Each created assembly is a different assembly, it must not share the MVID with the NuSeal assembly or with the assembly of another package.
+    [Fact]
+    public void Create_ReturnsAssemblyWithItsOwnMvid()
+    {
+        using var loaded1 = LoadPackageAssembly("Author1.Package");
+        using var loaded2 = LoadPackageAssembly("Author2.Package");
+
+        var nuSealMvid = typeof(GenerateConsumerAssetsTask).Module.ModuleVersionId;
+        var mvid1 = loaded1.Assembly.ManifestModule.ModuleVersionId;
+        var mvid2 = loaded2.Assembly.ManifestModule.ModuleVersionId;
+
+        new[] { Guid.Empty, nuSealMvid, mvid1, mvid2 }.Should().OnlyHaveUniqueItems();
+    }
+
+    // The created assembly is packed in the protected packages without any dependencies.
+    // Everything it references must be provided by MSBuild on the end user's machine, in a version we don't control.
+    // If we compile against a newer version than the one MSBuild provides (older SDKs and Visual Studio versions),
+    // the validation task fails to load, and the license validation is skipped.
+    // That happened with System.Text.Json, and with System.Memory (it's referenced once a Span or Memory based API is used).
+    // So, it references only the .NET Standard library and MSBuild itself.
+    // If this test fails, a new reference was introduced. Use an API that doesn't require it,
+    // or if it's required only to create the package, add the types that use it to the packaging types in PackageAssembly.
+    [Fact]
+    public void Create_ReturnsAssemblyThatReferencesOnlyNetStandardAndMSBuild()
+    {
+        using var loaded = LoadPackageAssembly("Author.Package");
+
+        var references = loaded.Assembly.GetReferencedAssemblies().Select(x => x.Name);
+
+        references.Should().BeEquivalentTo(
+        [
+            "netstandard",
+            "Microsoft.Build.Framework",
+            "Microsoft.Build.Utilities.Core",
+        ]);
+    }
+
+    [Fact]
+    public void Create_ReturnsAssemblyWithoutThePackagingTypes()
+    {
+        var packageId = "Author.Package";
+
+        using var loaded = LoadPackageAssembly(packageId);
+        var typeNames = loaded.Assembly.GetTypes().Select(x => x.Name).ToArray();
+
+        typeNames.Should().NotContain(
+        [
+            nameof(GenerateConsumerAssetsTask),
+            nameof(ConsumerParameters),
+            nameof(Assets),
+            nameof(PackageAssembly),
+        ]);
+        typeNames.Should().Contain(
+        [
+            PackageAssembly.GetTaskName(packageId),
+            nameof(LicenseValidator),
+            nameof(FileUtils),
+        ]);
+    }
+
+    // The types are removed from the created assembly. Nothing that remained may refer to them, or to Mono.Cecil.
+    // The runtime resolves everything a method refers to once the method is compiled, so we compile all of them.
+    [Fact]
+    public void Create_ReturnsAssemblyWhereAllMethodsCanBeCompiled()
+    {
+        const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        using var loaded = LoadPackageAssembly("Author.Package");
+
+        var methods = loaded.Assembly.GetTypes()
+            .SelectMany(x => x.GetMethods(Flags).Cast<MethodBase>().Concat(x.GetConstructors(Flags)))
+            .Where(x => !x.IsAbstract && !x.ContainsGenericParameters)
+            .ToArray();
+
+        methods.Should().NotBeEmpty();
+        foreach (var method in methods)
+        {
+            var action = () => RuntimeHelpers.PrepareMethod(method.MethodHandle);
+            action.Should().NotThrow($"the method {method.DeclaringType!.FullName}.{method.Name} must be valid");
+        }
+    }
+
+    // The attributes refer to the types by name (e.g. an iterator method to its state machine, a nested type of the renamed validation task).
+    // The runtime resolves them once the attributes are read.
+    [Fact]
+    public void Create_ReturnsAssemblyWhereAllAttributesCanBeRead()
+    {
+        const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var packageId = "Author.Package";
+
+        using var loaded = LoadPackageAssembly(packageId);
+
+        var members = loaded.Assembly.GetTypes()
+            .SelectMany(x => x.GetMembers(Flags).Append(x))
+            .ToArray();
+
+        var attributes = new List<object>();
+        var action = () =>
+        {
+            attributes.AddRange(loaded.Assembly.GetCustomAttributes(inherit: false));
+            attributes.AddRange(members.SelectMany(x => x.GetCustomAttributes(inherit: false)));
+        };
+
+        action.Should().NotThrow();
+        var stateMachineTypes = attributes.OfType<StateMachineAttribute>().Select(x => x.StateMachineType).ToArray();
+        stateMachineTypes.Should().Contain(x => x.DeclaringType == GetValidateTaskType(loaded.Assembly, packageId));
     }
 
     // The created assembly must be fully functional. We run the validation task from it, with and without a license.
@@ -207,9 +303,6 @@ public sealed class PackageAssemblyTests : IDisposable
         File.WriteAllBytes(file, PackageAssembly.Create(_nuSealAssembly, packageId));
         return new LoadedAssembly(file);
     }
-
-    private static bool Contains(byte[] content, byte[] value)
-        => content.AsSpan().IndexOf(value) >= 0;
 
     // The assembly is loaded in a collectible context, so the file is not locked once the test completes.
     // Its dependencies (e.g. the MSBuild assemblies) are resolved from the default context.

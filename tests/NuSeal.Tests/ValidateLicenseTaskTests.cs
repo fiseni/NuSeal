@@ -26,7 +26,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var productName = "TestProduct";
         CreateValidLicense(productName);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -48,7 +48,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     {
         var productName = "TestProduct";
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -70,7 +70,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     {
         var productName = "TestProduct";
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -93,7 +93,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var productName = "TestProduct";
         CreateValidLicense(productName);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -125,7 +125,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
 
         CreateLicense(licenseParameters);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -157,7 +157,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
 
         CreateLicense(licenseParameters);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -189,7 +189,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
 
         CreateLicense(licenseParameters);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -221,7 +221,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
 
         CreateLicense(licenseParameters);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -241,7 +241,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenNullTargetAssemblyPath()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = null!,
@@ -261,7 +261,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenEmptyTargetAssemblyPath()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "",
@@ -281,7 +281,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenWhitespaceTargetAssemblyPath()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "  ",
@@ -301,7 +301,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenNullProtectedPackageId()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -321,7 +321,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenEmptyProtectedPackageId()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -341,7 +341,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenWhitespaceProtectedPackageId()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -361,7 +361,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenNullPems()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -381,7 +381,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenEmptyPems()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -401,7 +401,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenNullValidationMode()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -421,7 +421,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenEmptyValidationMode()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -441,7 +441,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [Fact]
     public void ReturnsTrue_LogsMessage_GivenWhitespaceValidationMode()
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = "x",
@@ -468,7 +468,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [InlineData(null)]
     public void ValidatesLicense_GivenAnyValidationScope(string? validationScope)
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -494,7 +494,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [InlineData("  ")]
     public void ValidatesLicense_GivenNoProjectDirectory(string? projectDirectory)
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -529,7 +529,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var (projectDirectory, targetAssemblyPath) = CreateProjectWithOutputOutsideOfProjectTree();
         CreateValidLicense(productName, Directory.GetParent(projectDirectory)!.FullName);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -555,7 +555,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(targetAssemblyPath)!, $"{productName}.lic"), "not-a-license");
         CreateValidLicense(productName, projectDirectory);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -580,7 +580,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var (projectDirectory, targetAssemblyPath) = CreateProjectWithOutputOutsideOfProjectTree();
         File.WriteAllText(Path.Combine(projectDirectory, $"{productName}.lic"), "not-a-license");
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -604,7 +604,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var productName = "TestProduct";
         var (projectDirectory, targetAssemblyPath) = CreateProjectWithOutputOutsideOfProjectTree();
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -629,7 +629,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [InlineData("Warning")]
     public void ReportsLicenseNotFound_WithTheExpectedFileNames_GivenNoLicense(string validationMode)
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -655,7 +655,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var licenseFile = Path.Combine(_tempDir, "TestProduct.lic");
         File.WriteAllText(licenseFile, "not-a-license");
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -679,7 +679,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var license = License.Create(new LicenseParameters { ProductName = "OtherProduct", PrivateKeyPem = _rsaPemPair.PrivateKey });
         File.WriteAllText(Path.Combine(_tempDir, "TestProduct.lic"), license);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -701,7 +701,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var license = License.Create(new LicenseParameters { ProductName = "TestProduct", PrivateKeyPem = otherKey.PrivateKey });
         File.WriteAllText(Path.Combine(_tempDir, "TestProduct.lic"), license);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -728,7 +728,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var licenseFile = Path.Combine(_tempDir, "TestProduct.lic");
         File.WriteAllText(licenseFile, license);
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
@@ -761,7 +761,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
             ExpirationDate = DateTime.UtcNow.AddDays(-10),
         }));
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -790,7 +790,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         File.WriteAllText(targetAssemblyPath, "Dummy content");
         File.WriteAllText(Path.Combine(projectDirectory, "TestProduct.lic"), "not-a-license");
 
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = targetAssemblyPath,
@@ -813,7 +813,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     [InlineData("Warning")]
     public void ReturnsTrue_LogsMessage_GivenUnexpectedFailure(string validationMode)
     {
-        var task = new ValidateLicenseTask_PackageToken0000
+        var task = new ValidateLicenseTask
         {
             BuildEngine = _buildEngine,
             TargetAssemblyPath = _targetAssemblyPath,
