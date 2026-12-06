@@ -301,6 +301,9 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
 
               <PropertyGroup>
                 <NuSealAssembly_{packageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'NuSeal_{packageToken}.dll'))</NuSealAssembly_{packageToken}>
+                <NuSealBanner_{packageToken}>
+
+                </NuSealBanner_{packageToken}>
               </PropertyGroup>
 
               <ItemGroup>
@@ -339,6 +342,7 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
                   Pems="@(Pem_{packageToken})"
                   ValidationMode="Error"
                   ValidationScope="Transitive"
+                  BannerOnInvalidLicense="$(NuSealBanner_{packageToken})"
                   />
 
               </Target>
@@ -377,6 +381,60 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
         _buildEngine.Messages.Should().BeEmpty();
         _buildEngine.Warnings.Should().BeEmpty();
         _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void GeneratesAssetsWithBanner_GivenBannerOnInvalidLicense()
+    {
+        var packageToken = PackageAssembly.GetToken("Prefix.PackageId1");
+        var newLine = Environment.NewLine;
+
+        var task = new GenerateConsumerAssetsTask()
+        {
+            BuildEngine = _buildEngine,
+            ConsumerOutputPath = _testDirectory,
+            ConsumerPackageId = "Prefix.PackageId1",
+            ConsumerPems = GeneratePemTaskItems("ProductA"),
+            BannerOnInvalidLicense = "\r\n      Get a license at https://example.com\r\n        Thank you!\r\n    ",
+        };
+        var result = task.Execute();
+
+        var generatedProps = File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.props"));
+        var generatedTargets = File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.targets"));
+
+        result.Should().BeTrue();
+        generatedProps.Should().Contain($"<NuSealBanner_{packageToken}>{newLine}Get a license at https://example.com{newLine}Thank you!{newLine}    </NuSealBanner_{packageToken}>");
+        generatedTargets.Should().Contain($"BannerOnInvalidLicense=\"$(NuSealBanner_{packageToken})\"");
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \r\n  ")]
+    public void GeneratesAssetsWithEmptyBanner_GivenNoBannerOnInvalidLicense(string? banner)
+    {
+        var packageToken = PackageAssembly.GetToken("Prefix.PackageId1");
+        var newLine = Environment.NewLine;
+
+        var task = new GenerateConsumerAssetsTask()
+        {
+            BuildEngine = _buildEngine,
+            ConsumerOutputPath = _testDirectory,
+            ConsumerPackageId = "Prefix.PackageId1",
+            ConsumerPems = GeneratePemTaskItems("ProductA"),
+            BannerOnInvalidLicense = banner,
+        };
+        var result = task.Execute();
+
+        var generatedProps = File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.props"));
+        var generatedTargets = File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.targets"));
+
+        result.Should().BeTrue();
+        generatedProps.Should().Contain($"<NuSealBanner_{packageToken}>{newLine}{newLine}    </NuSealBanner_{packageToken}>");
+        generatedTargets.Should().Contain($"BannerOnInvalidLicense=\"$(NuSealBanner_{packageToken})\"");
     }
 
     private const string PublicKeyPem = """

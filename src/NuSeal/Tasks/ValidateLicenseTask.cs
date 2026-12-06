@@ -16,6 +16,7 @@ public partial class ValidateLicenseTask : Task
     public ITaskItem[] Pems { get; set; } = Array.Empty<ITaskItem>();
     public string ValidationMode { get; set; } = "";
     public string ValidationScope { get; set; } = "";
+    public string BannerOnInvalidLicense { get; set; } = "";
 
     public override bool Execute()
     {
@@ -110,6 +111,13 @@ public partial class ValidateLicenseTask : Task
 
     private bool Report(NuSealOptions options, string code, string message, params object[] messageArgs)
     {
+        var banner = BannerOnInvalidLicense?.Trim();
+        if (!string.IsNullOrEmpty(banner))
+        {
+            message = $"{message}{{{messageArgs.Length}}}";
+            messageArgs = messageArgs.Concat(new object[] { $"{Environment.NewLine}{banner}" }).ToArray();
+        }
+
         if (options.ValidationMode == NuSealValidationMode.Warning)
         {
             Log.LogCodedWarning(code, message, messageArgs);

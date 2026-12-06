@@ -20,6 +20,9 @@ public sealed class AssetsTests : IDisposable
 
               <PropertyGroup>
                 <NuSealAssembly_{_packageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'NuSeal_{_packageToken}.dll'))</NuSealAssembly_{_packageToken}>
+                <NuSealBanner_{_packageToken}>
+
+                </NuSealBanner_{_packageToken}>
               </PropertyGroup>
 
               <ItemGroup>
@@ -67,6 +70,7 @@ public sealed class AssetsTests : IDisposable
                   Pems="@(Pem_{_packageToken})"
                   ValidationMode="{validationMode}"
                   ValidationScope="{validationScope}"
+                  BannerOnInvalidLicense="$(NuSealBanner_{_packageToken})"
                   />
 
               </Target>
@@ -424,6 +428,96 @@ public sealed class AssetsTests : IDisposable
 
     private static readonly string _packageToken = PackageAssembly.GetToken("Prefix.PackageId1");
 
+    // The banner is a literal text. The characters that are special for XML and MSBuild are escaped, and its lines are not indented.
+    [Fact]
+    public void GenerateProps_ReturnsAssetWithBanner_GivenBanner()
+    {
+        var parameters = CreateParametersWithBanner("""
+            +---------+
+            |   Buy   |
+            +---------+
+
+            Visit <https://example.com?a=1&b=2>, 100% $(NotAProperty) @(NotAnItem) %(NotMetadata)
+            """);
+
+        var expectedContent = $"""
+            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+              <PropertyGroup>
+                <NuSealAssembly_{_packageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'NuSeal_{_packageToken}.dll'))</NuSealAssembly_{_packageToken}>
+                <NuSealBanner_{_packageToken}>
+            +---------+
+            |   Buy   |
+            +---------+
+
+            Visit &lt;https://example.com?a=1&amp;b=2&gt;, 100%25 %24(NotAProperty) %40(NotAnItem) %25(NotMetadata)
+                </NuSealBanner_{_packageToken}>
+              </PropertyGroup>
+
+              <ItemGroup>
+            <Pem_{_packageToken} Include="
+            {PublicKeyPem}
+            " ProductName="ProductA" />
+              </ItemGroup>
+
+              <UsingTask
+                TaskName="NuSeal.ValidateLicenseTask_{_packageToken}"
+                AssemblyFile="$(NuSealAssembly_{_packageToken})"
+                TaskFactory="TaskHostFactory" />
+
+            </Project>
+            """;
+
+        var result = Assets.GenerateProps(parameters);
+
+        result.Should().Be(expectedContent);
+        System.Xml.Linq.XDocument.Parse(result).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void GenerateTargets_ReturnsAssetWithBannerArgument_GivenBanner()
+    {
+        var parameters = CreateParametersWithBanner("Line 1\nLine 2");
+
+        var expectedContent = $"""
+            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+              <Target Name="NuSealValidateLicense_{_packageToken}"
+                      AfterTargets="AfterBuild"
+                      >
+
+                <NuSeal.ValidateLicenseTask_{_packageToken}
+                  TargetAssemblyPath="$(TargetPath)"
+                  ProjectDirectory="$(MSBuildProjectDirectory)"
+                  ProtectedPackageId="Prefix.PackageId1"
+                  Pems="@(Pem_{_packageToken})"
+                  ValidationMode="Error"
+                  ValidationScope="Direct"
+                  BannerOnInvalidLicense="$(NuSealBanner_{_packageToken})"
+                  />
+
+              </Target>
+
+            </Project>
+            """;
+
+        var result = Assets.GenerateTargets(parameters);
+
+        result.Should().Be(expectedContent);
+    }
+
+    private ConsumerParameters CreateParametersWithBanner(string banner)
+        => new(
+            outputPath: _testDirectory,
+            packageId: "Prefix.PackageId1",
+            pems: GeneratePemData("ProductA"),
+            condition: null,
+            propsFile: null,
+            targetsFile: null,
+            validationMode: null,
+            validationScope: null,
+            bannerOnInvalidLicense: banner);
+
     private ConsumerParameters CreateParameters(string? validationMode, string? validationScope, string? condition, params string[] productNames)
         => CreateParameters("Prefix.PackageId1", validationMode, validationScope, condition, productNames);
 
@@ -439,7 +533,8 @@ public sealed class AssetsTests : IDisposable
             propsFile: null,
             targetsFile: null,
             validationMode: validationMode,
-            validationScope: validationScope);
+            validationScope: validationScope,
+            bannerOnInvalidLicense: null);
 
     private static PemData[] GeneratePemData(params string[] productNames)
     {

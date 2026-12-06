@@ -21,6 +21,7 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
   - [5. Merging custom assets](#5-merging-custom-assets)
   - [6. Disable packing assets](#6-disable-packing-assets)
   - [7. Allowed licenses](#7-allowed-licenses)
+  - [8. Banner on invalid license](#8-banner-on-invalid-license)
 - [Errors and Warnings](#errors-and-warnings)
 
 ## TL;DR
@@ -262,6 +263,23 @@ End users that use the package under one of these licenses declare it in their p
 ```
 
 MSBuild property names may contain only letters, digits, underscores and hyphens. Any other character in the product name is replaced with an underscore; e.g. for `Your.Product` the property is `Your_ProductLicense`.
+
+### 8. Banner on invalid license
+
+Authors may define a banner; a text that is displayed to the end users if the license is not valid (the license file is not found, the license is not valid, or it has expired). It's a convenient place to tell them how to get or renew a license. The banner may have several lines.
+
+```xml
+<PropertyGroup>
+  <NuSealBannerOnInvalidLicense>
+    $(PackageId) requires a license.
+    Get one at https://example.com/pricing
+  </NuSealBannerOnInvalidLicense>
+</PropertyGroup>
+```
+
+The banner is part of the error (or the warning, depending on the [validation mode](#1-validation-mode)) reported for the invalid license, and it's displayed on a new line after the message of NuSeal. The surrounding blank lines are removed, and so is the leading and trailing whitespace of each line.
+
+Note that the property is evaluated in your build, as any other MSBuild property; e.g. `$(PackageId)` in the example above is replaced with the ID of your package. In the end user's build the banner is a plain text, nothing in it is evaluated.
 
 ## Errors and Warnings
 

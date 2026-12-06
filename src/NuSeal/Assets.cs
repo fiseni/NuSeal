@@ -26,11 +26,18 @@ internal class Assets
             return item;
         }));
 
+        var bannerProperty = $"""
+                <NuSealBanner_{parameters.PackageToken}>
+            {parameters.BannerOnInvalidLicense}
+                </NuSealBanner_{parameters.PackageToken}>
+            """;
+
         var output = $"""
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <PropertyGroup>
                 <NuSealAssembly_{parameters.PackageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '{NuSealMetadata.PackageToolsFolder}', '{parameters.PackageAssemblyName}.dll'))</NuSealAssembly_{parameters.PackageToken}>
+            {bannerProperty}
               </PropertyGroup>
 
               <ItemGroup>
@@ -63,6 +70,7 @@ internal class Assets
                   Pems="@(Pem_{parameters.PackageToken})"
                   ValidationMode="{parameters.ValidationMode}"
                   ValidationScope="{parameters.ValidationScope}"
+                  BannerOnInvalidLicense="$(NuSealBanner_{parameters.PackageToken})"
                   />
 
               </Target>

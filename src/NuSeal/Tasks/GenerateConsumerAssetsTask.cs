@@ -24,6 +24,8 @@ public partial class GenerateConsumerAssetsTask : Task
 
     public string? ValidationScope { get; set; }
 
+    public string? BannerOnInvalidLicense { get; set; }
+
     [Output]
     public string NuSealPackageAssembly { get; set; } = "";
 
@@ -95,7 +97,8 @@ public partial class GenerateConsumerAssetsTask : Task
                 propsFile: ConsumerPropsFile,
                 targetsFile: ConsumerTargetsFile,
                 validationMode: ValidationMode,
-                validationScope: ValidationScope);
+                validationScope: ValidationScope,
+                bannerOnInvalidLicense: BannerOnInvalidLicense);
 
             var props = Assets.GenerateProps(parameters);
             var targets = Assets.GenerateTargets(parameters);

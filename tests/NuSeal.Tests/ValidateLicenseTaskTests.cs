@@ -806,6 +806,215 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         GetSingleDiagnostic("Error").Code.Should().Be(NuSealCodes.LicenseNotValid);
     }
 
+    // The authors may define a banner that is displayed if the license is not valid.
+    // It's part of the error or the warning we report, on a new line after our message.
+    [Theory]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    public void ReportsLicenseNotFound_WithTheBanner_GivenBanner(string validationMode)
+    {
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = validationMode,
+            BannerOnInvalidLicense = "Get a license at https://example.com\nThank you!",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic(validationMode);
+        result.Should().Be(validationMode == "Warning");
+        code.Should().Be(NuSealCodes.LicenseNotFound);
+        message.Should().EndWith($"or in any of its parent directories.{Environment.NewLine}Get a license at https://example.com\nThank you!");
+    }
+
+    [Theory]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    public void ReportsLicenseNotValid_WithTheBanner_GivenBanner(string validationMode)
+    {
+        var licenseFile = Path.Combine(_tempDir, "TestProduct.lic");
+        File.WriteAllText(licenseFile, "not-a-license");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = validationMode,
+            BannerOnInvalidLicense = "Get a license at https://example.com",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic(validationMode);
+        result.Should().Be(validationMode == "Warning");
+        code.Should().Be(NuSealCodes.LicenseNotValid);
+        message.Should().EndWith($"License file: '{licenseFile}'.{Environment.NewLine}Get a license at https://example.com");
+    }
+
+    [Theory]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    public void ReportsLicenseExpired_WithTheBanner_GivenBanner(string validationMode)
+    {
+        CreateLicense(new LicenseParameters
+        {
+            ProductName = "TestProduct",
+            PrivateKeyPem = _rsaPemPair.PrivateKey,
+            ExpirationDate = DateTime.UtcNow.AddDays(-10),
+        });
+        var licenseFile = Path.Combine(_tempDir, "TestProduct.lic");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = validationMode,
+            BannerOnInvalidLicense = "Get a license at https://example.com",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic(validationMode);
+        result.Should().Be(validationMode == "Warning");
+        code.Should().Be(NuSealCodes.LicenseExpired);
+        message.Should().EndWith($"License file: '{licenseFile}'.{Environment.NewLine}Get a license at https://example.com");
+    }
+
+    // The license is still accepted within the grace period. It's not an invalid license.
+    [Fact]
+    public void ReportsWithoutBanner_GivenLicenseExpiredWithinGracePeriod()
+    {
+        CreateLicense(new LicenseParameters
+        {
+            ProductName = "TestProduct",
+            PrivateKeyPem = _rsaPemPair.PrivateKey,
+            ExpirationDate = DateTime.UtcNow.AddDays(-1),
+            GracePeriodInDays = 7,
+        });
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = "Error",
+            BannerOnInvalidLicense = "Get a license at https://example.com",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Warning");
+        result.Should().BeTrue();
+        code.Should().Be(NuSealCodes.LicenseExpiredWithinGracePeriod);
+        message.Should().NotContain("Get a license");
+    }
+
+    [Fact]
+    public void ReportsNothing_GivenValidLicenseAndBanner()
+    {
+        CreateValidLicense("TestProduct");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = "Error",
+            BannerOnInvalidLicense = "Get a license at https://example.com",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\r\n    \r\n  ")]
+    public void ReportsWithoutBanner_GivenNoBanner(string? banner)
+    {
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = "Error",
+            BannerOnInvalidLicense = banner!,
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Error");
+        result.Should().BeFalse();
+        code.Should().Be(NuSealCodes.LicenseNotFound);
+        message.Should().EndWith("or in any of its parent directories.");
+    }
+
+    // The banner is the value of a multi-line property in the generated assets; it's surrounded by line breaks and the indentation of the closing tag.
+    // They are not part of the banner.
+    [Fact]
+    public void ReportsWithTheTrimmedBanner_GivenBannerSurroundedByWhitespace()
+    {
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = "Error",
+            BannerOnInvalidLicense = "\n+-----+\n| Buy |\n+-----+\n\nhttps://example.com\n\n    ",
+        };
+
+        task.Execute();
+
+        var (_, message) = GetSingleDiagnostic("Error");
+        message.Should().EndWith($"parent directories.{Environment.NewLine}+-----+\n| Buy |\n+-----+\n\nhttps://example.com");
+    }
+
+    // The banner is a literal text, it's never used as a format string.
+    [Fact]
+    public void ReportsWithTheBannerAsItIs_GivenBannerWithBraces()
+    {
+        var banner = "{0} {1} {2} {3} {name} {{escaped}} { } }{";
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct"),
+            ValidationMode = "Error",
+            BannerOnInvalidLicense = banner,
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Error");
+        result.Should().BeFalse();
+        code.Should().Be(NuSealCodes.LicenseNotFound);
+        message.Should().EndWith($"parent directories.{Environment.NewLine}{banner}");
+    }
+
     // We don't break the end users' builds for our own failures, not even if they treat warnings as errors.
     // So, it's a message and not a warning. The importance is high, so it's shown with the default verbosity.
     [Theory]
