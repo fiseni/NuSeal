@@ -26,12 +26,25 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
     }
 
     [Fact]
+    public void ReturnsThePathOfTheLicenseFile_GivenLicenseFileInParentDirectory()
+    {
+        var licenseFilePath = Path.Combine(_testRootDirectory, $"{_productName}.lic");
+        File.WriteAllText(licenseFilePath, "license-content");
+
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
+
+        result.Should().BeTrue();
+        licenseFile!.Content.Should().Be("license-content");
+        licenseFile.Path.Should().Be(licenseFilePath);
+    }
+
+    [Fact]
     public void ReturnsFalse_GivenNoLicenseFile()
     {
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string licenseContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeFalse();
-        licenseContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
     }
 
     [Fact]
@@ -41,10 +54,10 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         var licenseFilePath = Path.Combine(_subSubDirectory, $"{_productName}.lic");
         File.WriteAllText(licenseFilePath, licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeTrue();
-        retrievedContent.Should().Be(licenseContent);
+        licenseFile!.Content.Should().Be(licenseContent);
     }
 
     [Fact]
@@ -54,10 +67,10 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         var licenseFilePath = Path.Combine(_subDirectory, $"{_productName}.lic");
         File.WriteAllText(licenseFilePath, licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeTrue();
-        retrievedContent.Should().Be(licenseContent);
+        licenseFile!.Content.Should().Be(licenseContent);
     }
 
     [Fact]
@@ -67,10 +80,10 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         var licenseFilePath = Path.Combine(_testRootDirectory, $"{_productName}.lic");
         File.WriteAllText(licenseFilePath, licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeTrue();
-        retrievedContent.Should().Be(licenseContent);
+        licenseFile!.Content.Should().Be(licenseContent);
     }
 
     [Fact]
@@ -84,11 +97,11 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         File.WriteAllText(Path.Combine(_subDirectory, $"{_productName}.lic"), licenseContentParent);
         File.WriteAllText(Path.Combine(_subSubDirectory, $"{_productName}.lic"), licenseContentSame);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeTrue();
         // Should find the one in the same directory first
-        retrievedContent.Should().Be(licenseContentSame);
+        licenseFile!.Content.Should().Be(licenseContentSame);
     }
 
     [Fact]
@@ -98,10 +111,10 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         var licenseFilePath = Path.Combine(_subSubDirectory, $"{_productName}.lic");
         File.WriteAllText(licenseFilePath, licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeTrue();
-        retrievedContent.Should().Be("license-content-with-whitespace");
+        licenseFile!.Content.Should().Be("license-content-with-whitespace");
     }
 
     [Fact]
@@ -109,28 +122,28 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
     {
         var invalidPath = Path.Combine(_subSubDirectory, "NonExistent.dll");
 
-        var result = FileUtils.TryGetLicense(invalidPath, _productName, out string licenseContent);
+        var result = FileUtils.TryGetLicense(invalidPath, _productName, out var licenseFile);
 
         result.Should().BeFalse();
-        licenseContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
     }
 
     [Fact]
     public void ReturnsFalse_GivenNullTargetAssemblyPath()
     {
-        var result = FileUtils.TryGetLicense(null!, _productName, out string licenseContent);
+        var result = FileUtils.TryGetLicense(null!, _productName, out var licenseFile);
 
         result.Should().BeFalse();
-        licenseContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
     }
 
     [Fact]
     public void ReturnsFalse_GivenEmptyTargetAssemblyPath()
     {
-        var result = FileUtils.TryGetLicense("", _productName, out string licenseContent);
+        var result = FileUtils.TryGetLicense("", _productName, out var licenseFile);
 
         result.Should().BeFalse();
-        licenseContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
     }
 
     [Fact]
@@ -142,10 +155,10 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         // Create license file for a different product
         File.WriteAllText(Path.Combine(_subSubDirectory, $"{otherProductName}.lic"), licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, _productName, out var licenseFile);
 
         result.Should().BeFalse();
-        retrievedContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
     }
 
     [Fact]
@@ -155,10 +168,57 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         // Create license file with empty name
         File.WriteAllText(Path.Combine(_subSubDirectory, ".lic"), licenseContent);
 
-        var result = FileUtils.TryGetLicense(_targetAssemblyPath, "", out string retrievedContent);
+        var result = FileUtils.TryGetLicense(_targetAssemblyPath, "", out var licenseFile);
 
         result.Should().BeFalse();
-        retrievedContent.Should().BeEmpty();
+        licenseFile.Should().BeNull();
+    }
+
+    [Fact]
+    public void TryGetLicenseFromDirectory_ReturnsTrue_GivenLicenseFileInSameDirectory()
+    {
+        var licenseContent = "license-content";
+        File.WriteAllText(Path.Combine(_subSubDirectory, $"{_productName}.lic"), licenseContent);
+
+        var result = FileUtils.TryGetLicenseFromDirectory(_subSubDirectory, _productName, out var licenseFile);
+
+        result.Should().BeTrue();
+        licenseFile!.Content.Should().Be(licenseContent);
+    }
+
+    [Fact]
+    public void TryGetLicenseFromDirectory_ReturnsTrue_GivenLicenseFileInParentDirectory()
+    {
+        var licenseContent = "license-content";
+        File.WriteAllText(Path.Combine(_testRootDirectory, $"{_productName}.lic"), licenseContent);
+
+        var result = FileUtils.TryGetLicenseFromDirectory(_subSubDirectory, _productName, out var licenseFile);
+
+        result.Should().BeTrue();
+        licenseFile!.Content.Should().Be(licenseContent);
+    }
+
+    [Fact]
+    public void TryGetLicenseFromDirectory_ReturnsFalse_GivenLicenseFileInChildDirectory()
+    {
+        File.WriteAllText(Path.Combine(_subSubDirectory, $"{_productName}.lic"), "license-content");
+
+        var result = FileUtils.TryGetLicenseFromDirectory(_subDirectory, _productName, out var licenseFile);
+
+        result.Should().BeFalse();
+        licenseFile.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void TryGetLicenseFromDirectory_ReturnsFalse_GivenNoDirectory(string? directory)
+    {
+        var result = FileUtils.TryGetLicenseFromDirectory(directory, _productName, out var licenseFile);
+
+        result.Should().BeFalse();
+        licenseFile.Should().BeNull();
     }
 
     public void Dispose()

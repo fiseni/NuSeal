@@ -4,7 +4,18 @@
   <Import Project="..\ProjectMetadata.targets" />
 
   <PropertyGroup>
-    <AssemblyName>NuSeal_0_6_0</AssemblyName>
+    <!--
+      This assembly is a template. Each protected package gets its own copy of it (see PackageAssembly),
+      where all occurrences of this placeholder are replaced with the token of that package.
+      The token has the same length as the placeholder.
+
+      The placeholder is part of the assembly name, and of the name of the validation task.
+      The latter is a class name, so it can't be derived from here: the ValidateLicenseTask_PackageToken0000 class must end with the placeholder too.
+      And build/NuSeal.props, which is a static file, must load the assembly by the name defined here. Both are guarded by tests.
+    -->
+    <NuSealPackageTokenPlaceholder>PackageToken0000</NuSealPackageTokenPlaceholder>
+    <NuSealPackageToolsFolder>tools</NuSealPackageToolsFolder>
+    <AssemblyName>NuSeal_$(NuSealPackageTokenPlaceholder)</AssemblyName>
     <RootNamespace>NuSeal</RootNamespace>
     <TargetFramework>netstandard2.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -35,9 +46,9 @@
 
     <IsPackable>true</IsPackable>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage;CopyAssemblyToPackage</TargetsForTfmSpecificBuildOutput>
+    <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
     <BuildOutputTargetFolder>tasks</BuildOutputTargetFolder>
-    <!--<DevelopmentDependency>true</DevelopmentDependency>-->
+    <DevelopmentDependency>true</DevelopmentDependency>
     <!--<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>-->
     <NoPackageAnalysis>true</NoPackageAnalysis>
   </PropertyGroup>
@@ -49,13 +60,45 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Utilities.Core" PrivateAssets="all" ExcludeAssets="runtime" />
-    <PackageReference Include="System.Text.Json" PrivateAssets="all" ExcludeAssets="runtime" />
-    <PackageReference Include="BouncyCastle.Cryptography" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="NuSeal.Tests" />
   </ItemGroup>
+
+  <!--
+    Generates the constants of NuSealMetadata that are defined in this file: Version, AssemblyName, PackageTokenPlaceholder and PackageToolsFolder.
+    So, they are defined only here, and they're available in the code as compile-time constants.
+  -->
+  <Target
+    Name="GenerateNuSealMetadata"
+    BeforeTargets="BeforeCompile;CoreCompile">
+
+    <PropertyGroup>
+      <NuSealMetadataFile>$(IntermediateOutputPath)NuSealMetadata.g.cs</NuSealMetadataFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <NuSealMetadataLine Include="// &lt;auto-generated/&gt;" />
+      <NuSealMetadataLine Include="namespace NuSeal { internal static partial class NuSealMetadata {" />
+      <NuSealMetadataLine Include="public const string Version = &quot;$(Version)&quot;%3B" />
+      <NuSealMetadataLine Include="public const string AssemblyName = &quot;$(AssemblyName)&quot;%3B" />
+      <NuSealMetadataLine Include="public const string PackageTokenPlaceholder = &quot;$(NuSealPackageTokenPlaceholder)&quot;%3B" />
+      <NuSealMetadataLine Include="public const string PackageToolsFolder = &quot;$(NuSealPackageToolsFolder)&quot;%3B" />
+      <NuSealMetadataLine Include="} }" />
+    </ItemGroup>
+
+    <WriteLinesToFile
+      File="$(NuSealMetadataFile)"
+      Lines="@(NuSealMetadataLine)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <Compile Include="$(NuSealMetadataFile)" />
+      <FileWrites Include="$(NuSealMetadataFile)" />
+    </ItemGroup>
+  </Target>
 
   <Target
     Name="CopyProjectReferencesToPackage"
@@ -65,17 +108,6 @@
       <BuildOutputInPackage
         Include="@(ReferenceCopyLocalPaths)"
         TargetPath="%(ReferenceCopyLocalPaths.DestinationSubPath)" />
-    </ItemGroup>
-  </Target>
-
-  <Target
-    Name="CopyAssemblyToPackage"
-    DependsOnTargets="ResolveReferences">
-
-    <ItemGroup>
-      <BuildOutputInPackage
-        Include="$(TargetDir)$(AssemblyName).dll"
-        TargetPath="..\..\lib\$(TargetFramework)" />
     </ItemGroup>
   </Target>
 

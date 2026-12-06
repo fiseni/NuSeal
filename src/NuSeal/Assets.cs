@@ -6,12 +6,20 @@ namespace NuSeal;
 
 internal class Assets
 {
+    /*
+     The validation task is loaded from the assembly packed in the protected package itself (see PackageAssembly).
+    
+     The assets of all protected packages are imported into the same project of the end user.
+     Everything we define here (properties, items, the task, the target) is named with the token of the package,
+     so the assets of different packages never collide. The package ID is not suitable for that;
+     it's not a valid MSBuild name, and once the dots are removed the IDs like "A.BC" and "AB.C" are the same.
+    */
     public static string GenerateProps(ConsumerParameters parameters)
     {
         var pemItems = string.Join(Environment.NewLine, parameters.Pems.Select(x =>
         {
             var item = $"""
-            <Pem_{parameters.PackageSuffix} Include="
+            <Pem_{parameters.PackageToken} Include="
             {x.PublicKeyPem}
             " ProductName="{x.ProductName}" />
             """;
@@ -22,7 +30,7 @@ internal class Assets
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <PropertyGroup>
-                <NuSealAssembly_{parameters.NuSealVersionSuffix}>$([MSBuild]::NormalizePath('$(NugetPackageRoot)', 'nuseal', '{parameters.NuSealVersion}', 'tasks', 'netstandard2.0', '{NuSealMetadata.AssemblyName}.dll'))</NuSealAssembly_{parameters.NuSealVersionSuffix}>
+                <NuSealAssembly_{parameters.PackageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '{NuSealMetadata.PackageToolsFolder}', '{parameters.PackageAssemblyName}.dll'))</NuSealAssembly_{parameters.PackageToken}>
               </PropertyGroup>
 
               <ItemGroup>
@@ -30,8 +38,8 @@ internal class Assets
               </ItemGroup>
 
               <UsingTask
-                TaskName="NuSeal.{NuSealMetadata.ValidateTaskNameLatest}"
-                AssemblyFile="$(NuSealAssembly_{parameters.NuSealVersionSuffix})"
+                TaskName="NuSeal.{parameters.PackageTaskName}"
+                AssemblyFile="$(NuSealAssembly_{parameters.PackageToken})"
                 TaskFactory="TaskHostFactory" />
 
             </Project>
@@ -44,16 +52,15 @@ internal class Assets
         var output = $"""
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
-              <Target Name="NuSealValidateLicense_{parameters.PackageSuffix}"
+              <Target Name="NuSealValidateLicense_{parameters.PackageToken}"
                       AfterTargets="AfterBuild"
                       {parameters.TargetCondition}>
 
-                <NuSeal.{NuSealMetadata.ValidateTaskNameLatest}
+                <NuSeal.{parameters.PackageTaskName}
                   TargetAssemblyPath="$(TargetPath)"
-                  NuSealVersion="{parameters.NuSealVersion}"
+                  ProjectDirectory="$(MSBuildProjectDirectory)"
                   ProtectedPackageId="{parameters.PackageId}"
-                  ProtectedAssemblyName="{parameters.AssemblyName}"
-                  Pems="@(Pem_{parameters.PackageSuffix})"
+                  Pems="@(Pem_{parameters.PackageToken})"
                   ValidationMode="{parameters.ValidationMode}"
                   ValidationScope="{parameters.ValidationScope}"
                   />
@@ -80,7 +87,9 @@ internal class Assets
         return nuSealAssetContent;
     }
 
-    // Very rudimentary, but it's not worth parsing the XML properly for this
+    // Very rudimentary, but it's not worth parsing the XML properly for this.
+    // We return only what's between the <Project> tags. Anything outside of them
+    // (e.g. the XML declaration) would end up in the middle of the merged file and make it invalid.
     public static string RemoveProjectTags(string content, string fileName)
     {
         var startIndex = content.IndexOf("<Project");
@@ -91,12 +100,11 @@ internal class Assets
         if (endIndex == -1)
             throw new ArgumentException($"The provided content has invalid xml content. File {fileName}");
 
-        var closingTagIndex = content.IndexOf("</Project>", endIndex);
-        if (closingTagIndex == -1)
+        var closingTagIndex = content.LastIndexOf("</Project>");
+        if (closingTagIndex < endIndex)
             throw new ArgumentException($"The provided content does not contain a closing </Project> tag. File {fileName}");
 
-        string projectTag = content.Substring(startIndex, endIndex - startIndex + 1);
-        return content.Replace(projectTag, "").Replace("</Project>", "");
+        return content.Substring(endIndex + 1, closingTagIndex - endIndex - 1);
     }
 
     public static string DetectLineEnding(string content)
