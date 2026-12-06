@@ -4,18 +4,8 @@
   <Import Project="..\ProjectMetadata.targets" />
 
   <PropertyGroup>
-    <!--
-      This assembly is a template. Each protected package gets its own copy of it (see PackageAssembly),
-      where all occurrences of this placeholder are replaced with the token of that package.
-      The token has the same length as the placeholder.
-
-      The placeholder is part of the assembly name, and of the name of the validation task.
-      The latter is a class name, so it can't be derived from here: the ValidateLicenseTask_PackageToken0000 class must end with the placeholder too.
-      And build/NuSeal.props, which is a static file, must load the assembly by the name defined here. Both are guarded by tests.
-    -->
-    <NuSealPackageTokenPlaceholder>PackageToken0000</NuSealPackageTokenPlaceholder>
     <NuSealPackageToolsFolder>tools</NuSealPackageToolsFolder>
-    <AssemblyName>NuSeal_$(NuSealPackageTokenPlaceholder)</AssemblyName>
+    <AssemblyName>NuSeal</AssemblyName>
     <RootNamespace>NuSeal</RootNamespace>
     <TargetFramework>netstandard2.0</TargetFramework>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -60,6 +50,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Utilities.Core" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="Mono.Cecil" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
@@ -67,7 +58,7 @@
   </ItemGroup>
 
   <!--
-    Generates the constants of NuSealMetadata that are defined in this file: Version, AssemblyName, PackageTokenPlaceholder and PackageToolsFolder.
+    Generates the constants of NuSealMetadata that are defined in this file: Version, AssemblyName and PackageToolsFolder.
     So, they are defined only here, and they're available in the code as compile-time constants.
   -->
   <Target
@@ -83,7 +74,6 @@
       <NuSealMetadataLine Include="namespace NuSeal { internal static partial class NuSealMetadata {" />
       <NuSealMetadataLine Include="public const string Version = &quot;$(Version)&quot;%3B" />
       <NuSealMetadataLine Include="public const string AssemblyName = &quot;$(AssemblyName)&quot;%3B" />
-      <NuSealMetadataLine Include="public const string PackageTokenPlaceholder = &quot;$(NuSealPackageTokenPlaceholder)&quot;%3B" />
       <NuSealMetadataLine Include="public const string PackageToolsFolder = &quot;$(NuSealPackageToolsFolder)&quot;%3B" />
       <NuSealMetadataLine Include="} }" />
     </ItemGroup>

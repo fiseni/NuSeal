@@ -10,13 +10,9 @@ internal static partial class NuSealMetadata
             The NuSeal version. The token of a package depends on it.
             That's what keeps the assemblies created by different NuSeal versions apart.
     
-     PackageTokenPlaceholder:
-            This assembly is a template. Each protected package gets its own copy of it (see PackageAssembly),
-            where all occurrences of this placeholder are replaced with the token of that package.
-            The placeholder is part of the assembly name and the name of the validation task.
-    
      AssemblyName:
-            The name of this assembly. It ends with the placeholder.
+            The name of this assembly. Each protected package gets an assembly created from it (see PackageAssembly),
+            and the token of that package is appended to the name.
 
      PackageToolsFolder:
             The folder in the protected package, where the assembly created for that package is packed.
@@ -24,5 +20,5 @@ internal static partial class NuSealMetadata
     */
 
 
-    public const string ValidateTaskName = nameof(ValidateLicenseTask_PackageToken0000);
+    public const string ValidateTaskName = nameof(ValidateLicenseTask);
 }
