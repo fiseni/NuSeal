@@ -1,16 +1,14 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace NuSeal;
 
 internal class ConsumerParameters
 {
     public ConsumerParameters(
-        string nuSealAssetsPath,
-        string nuSealVersion,
         string outputPath,
         string packageId,
-        string assemblyName,
         PemData[] pems,
         string? condition,
         string? propsFile,
@@ -18,11 +16,8 @@ internal class ConsumerParameters
         string? validationMode,
         string? validationScope)
     {
-        NuSealAssetsPath = nuSealAssetsPath;
-        NuSealVersion = nuSealVersion;
         OutputPath = outputPath;
         PackageId = packageId;
-        AssemblyName = assemblyName;
         Pems = pems;
         PropsFile = string.IsNullOrWhiteSpace(propsFile) ? null : propsFile;
         TargetsFile = string.IsNullOrWhiteSpace(targetsFile) ? null : targetsFile;
@@ -30,8 +25,10 @@ internal class ConsumerParameters
         Options = new NuSealOptions(validationMode, validationScope);
         ValidationMode = Options.ValidationMode.ToString();
         ValidationScope = Options.ValidationScope.ToString();
-        PackageSuffix = packageId.Replace(".", "");
-        NuSealVersionSuffix = nuSealVersion.Replace(".", "_").Replace("-", "_");
+
+        PackageToken = PackageAssembly.GetToken(packageId);
+        PackageAssemblyName = PackageAssembly.GetAssemblyName(packageId);
+        PackageTaskName = PackageAssembly.GetTaskName(packageId);
 
         string? conditionExpression;
         if (string.IsNullOrWhiteSpace(condition))
@@ -49,7 +46,7 @@ internal class ConsumerParameters
         }
 
         var licenseConditions = pems
-            .SelectMany(pem => pem.AllowedLicenses.Select(license => $"'$({pem.ProductName}License)' != '{license}'"))
+            .SelectMany(pem => pem.AllowedLicenses.Select(license => $"'$({GetLicensePropertyName(pem.ProductName)})' != '{license}'"))
             .ToArray();
 
         var conditions = new List<string>();
@@ -64,18 +61,29 @@ internal class ConsumerParameters
             : "";
     }
 
-    public string NuSealAssetsPath { get; }
-    public string NuSealVersion { get; }
     public string OutputPath { get; }
     public string PackageId { get; }
-    public string AssemblyName { get; }
     public PemData[] Pems { get; }
     public string TargetCondition { get; }
     public string? PropsFile { get; }
     public string? TargetsFile { get; }
     public string ValidationMode { get; }
     public string ValidationScope { get; }
-    public string PackageSuffix { get; }
-    public string NuSealVersionSuffix { get; }
+    public string PackageToken { get; }
+    public string PackageAssemblyName { get; }
+    public string PackageTaskName { get; }
     public NuSealOptions Options { get; }
+
+    // The name of the property the end users set to declare one of the allowed licenses.
+    // MSBuild property names may contain only letters, digits, underscores and hyphens, and can't start with a digit or a hyphen.
+    // Anything else (e.g. the dot in "Acme.Toolkit") is replaced with an underscore; otherwise the generated condition can't be evaluated.
+    internal static string GetLicensePropertyName(string productName)
+    {
+        var name = Regex.Replace(productName, "[^A-Za-z0-9_-]", "_");
+        if (name.Length > 0 && (char.IsDigit(name[0]) || name[0] == '-'))
+        {
+            name = $"_{name}";
+        }
+        return $"{name}License";
+    }
 }

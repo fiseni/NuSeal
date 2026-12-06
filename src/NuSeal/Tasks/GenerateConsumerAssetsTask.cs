@@ -8,21 +8,10 @@ namespace NuSeal;
 
 public partial class GenerateConsumerAssetsTask : Task
 {
-    [Required]
-    public string NuSealAssetsPath { get; set; } = "";
-
-    public string NuSealVersion { get; set; } = NuSealMetadata.Version;
-
-    [Required]
     public string ConsumerOutputPath { get; set; } = "";
 
-    [Required]
     public string ConsumerPackageId { get; set; } = "";
 
-    [Required]
-    public string ConsumerAssemblyName { get; set; } = "";
-
-    [Required]
     public ITaskItem[] ConsumerPems { get; set; } = Array.Empty<ITaskItem>();
 
     public string? ConsumerCondition { get; set; }
@@ -35,42 +24,41 @@ public partial class GenerateConsumerAssetsTask : Task
 
     public string? ValidationScope { get; set; }
 
+    [Output]
+    public string NuSealPackageAssembly { get; set; } = "";
+
     public override bool Execute()
     {
-        if (string.IsNullOrEmpty(NuSealVersion))
-        {
-            Log.LogError("NuSeal: The version of NuSeal package can not be determined!");
-            return false;
-        }
-
         if (string.IsNullOrEmpty(ConsumerOutputPath))
         {
-            Log.LogError("NuSeal: The value of $(OutputPath) is empty!");
+            Log.LogCodedError(NuSealCodes.OutputPathNotSet, "The value of $(OutputPath) is empty.");
             return false;
         }
 
         if (string.IsNullOrEmpty(ConsumerPackageId))
         {
-            Log.LogError("NuSeal: The PackageId property must be defined!");
+            Log.LogCodedError(NuSealCodes.PackageIdNotSet, "The PackageId property must be defined.");
             return false;
         }
 
-        if (string.IsNullOrEmpty(ConsumerAssemblyName))
+        if (ConsumerPems is null || ConsumerPems.Length == 0)
         {
-            Log.LogError("NuSeal: The value of $(AssemblyName) is empty!");
+            Log.LogCodedError(NuSealCodes.PemNotDefined, "No public key PEM files are defined. Add a `NuSealPem` item with the path to the PEM file, and the `ProductName` metadata.");
             return false;
         }
 
-        if (ConsumerPems.Length == 0)
+        var pemFiles = ConsumerPems.Select(x => x.GetMetadata("FullPath")).ToArray();
+
+        var missingPemFile = pemFiles.FirstOrDefault(x => !File.Exists(x));
+        if (missingPemFile is not null)
         {
-            Log.LogError("NuSeal: No public PEM files are defined.");
+            Log.LogCodedError(NuSealCodes.PemFileNotFound, "The PEM file '{0}' defined in `NuSealPem` does not exist.", missingPemFile);
             return false;
         }
 
-        var pems = ConsumerPems.Select(x =>
+        var pems = ConsumerPems.Select((x, i) =>
         {
-            var pemFileName = x.ItemSpec;
-            var publicKeyPem = File.ReadAllText(pemFileName);
+            var publicKeyPem = File.ReadAllText(pemFiles[i]);
             var productName = x.GetMetadata("ProductName");
             var allowedLicenses = x.GetMetadata("AllowedLicenses").Split([';'], StringSplitOptions.RemoveEmptyEntries);
             var pemData = new PemData(productName, publicKeyPem)
@@ -82,18 +70,26 @@ public partial class GenerateConsumerAssetsTask : Task
 
         if (pems.Any(x => string.IsNullOrEmpty(x.ProductName)))
         {
-            Log.LogError("NuSeal: The `NuSealPem` items must contain `ProductName` metadata.");
+            Log.LogCodedError(NuSealCodes.PemProductNameNotSet, "The `NuSealPem` items must contain `ProductName` metadata.");
             return false;
+        }
+
+        // The content of the PEM file is shipped with the protected package.
+        // We refuse anything that is not solely a public key, so a private key is never packed by mistake.
+        for (var i = 0; i < pems.Length; i++)
+        {
+            if (!RsaPublicKeyReader.IsRsaPublicKey(pems[i].PublicKeyPem))
+            {
+                Log.LogCodedError(NuSealCodes.PemNotPublicKey, "The PEM file '{0}' must contain an RSA public key, and nothing else. Never provide the private key, the file content is packed in the NuGet package.", pemFiles[i]);
+                return false;
+            }
         }
 
         try
         {
             var parameters = new ConsumerParameters(
-                nuSealAssetsPath: NuSealAssetsPath,
-                nuSealVersion: NuSealVersion,
                 outputPath: ConsumerOutputPath,
                 packageId: ConsumerPackageId,
-                assemblyName: ConsumerAssemblyName,
                 pems: pems,
                 condition: ConsumerCondition,
                 propsFile: ConsumerPropsFile,
@@ -103,20 +99,28 @@ public partial class GenerateConsumerAssetsTask : Task
 
             var props = Assets.GenerateProps(parameters);
             var targets = Assets.GenerateTargets(parameters);
+            var packageAssembly = PackageAssembly.Create(File.ReadAllBytes(typeof(GenerateConsumerAssetsTask).Assembly.Location), parameters.PackageId);
 
             props = Assets.AppendConsumerAsset(props, parameters.PropsFile);
             targets = Assets.AppendConsumerAsset(targets, parameters.TargetsFile);
 
             var propsOutputFile = Path.Combine(parameters.OutputPath, $"{parameters.PackageId}.props");
             var targetsOutputFile = Path.Combine(parameters.OutputPath, $"{parameters.PackageId}.targets");
+            var packageAssemblyOutputFile = Path.Combine(parameters.OutputPath, $"{parameters.PackageAssemblyName}.dll");
+
+            // The output directory may not exist yet (e.g. the outer build of a multi-targeted project).
+            Directory.CreateDirectory(parameters.OutputPath);
 
             File.WriteAllText(propsOutputFile, props);
             File.WriteAllText(targetsOutputFile, targets);
+            File.WriteAllBytes(packageAssemblyOutputFile, packageAssembly);
+
+            NuSealPackageAssembly = Path.GetFullPath(packageAssemblyOutputFile);
             return true;
         }
         catch (Exception ex)
         {
-            Log.LogErrorFromException(ex, true);
+            Log.LogCodedError(NuSealCodes.AssetsGenerationFailed, "Failed to generate the NuSeal assets for the package '{0}'. {1}", ConsumerPackageId, ex);
             return false;
         }
     }

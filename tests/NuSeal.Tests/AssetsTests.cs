@@ -13,54 +13,27 @@ public sealed class AssetsTests : IDisposable
     [Fact]
     public void GenerateProps_ReturnUniqueAsset()
     {
-        var parameters = new ConsumerParameters(
-            nuSealAssetsPath: "path/to/nuseal/assets",
-            nuSealVersion: "1.2.3",
-            outputPath: _testDirectory,
-            packageId: "Prefix.PackageId1",
-            assemblyName: "Assembly1",
-            pems: GeneratePemData("ProductA", "ProductB"),
-            condition: null,
-            propsFile: null,
-            targetsFile: null,
-            validationMode: null,
-            validationScope: null);
+        var parameters = CreateParameters(validationMode: null, validationScope: null, condition: null, "ProductA", "ProductB");
 
         var expectedContent = $"""
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <PropertyGroup>
-                <NuSealAssembly_1_2_3>$([MSBuild]::NormalizePath('$(NugetPackageRoot)', 'nuseal', '1.2.3', 'tasks', 'netstandard2.0', 'NuSeal_0_6_0.dll'))</NuSealAssembly_1_2_3>
+                <NuSealAssembly_{_packageToken}>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'NuSeal_{_packageToken}.dll'))</NuSealAssembly_{_packageToken}>
               </PropertyGroup>
 
               <ItemGroup>
-            <Pem_PrefixPackageId1 Include="
-            -----BEGIN PUBLIC KEY-----
-            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
-            +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa
-            zrK3RH/Ulq0tLrQXKBRZVP2rot4SWWYcdncnvYIiXSpAK2kisxYX1BL56wAEigKX
-            CoCmQl8YleATGf2EEZ80tOmL6eEtJZ3rFxcaIbdx6z10XwIkvMM4CgbEPIpGZqva
-            lceYsQ/KioeoxbyjBiNOu3DnkjpzhgbDg/dMKMVvZ1DiJBWvaKkToVDpfGFFpwUs
-            OEvTfMysHGQ/YqQU+AoGjQJr3/n4X9+THSsXF+Ga7mxMc9x9SwOMebM9q6LDUoG7
-            cQIDAQAB
-            -----END PUBLIC KEY-----
+            <Pem_{_packageToken} Include="
+            {_publicKeyPem}
             " ProductName="ProductA" />
-            <Pem_PrefixPackageId1 Include="
-            -----BEGIN PUBLIC KEY-----
-            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
-            +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa
-            zrK3RH/Ulq0tLrQXKBRZVP2rot4SWWYcdncnvYIiXSpAK2kisxYX1BL56wAEigKX
-            CoCmQl8YleATGf2EEZ80tOmL6eEtJZ3rFxcaIbdx6z10XwIkvMM4CgbEPIpGZqva
-            lceYsQ/KioeoxbyjBiNOu3DnkjpzhgbDg/dMKMVvZ1DiJBWvaKkToVDpfGFFpwUs
-            OEvTfMysHGQ/YqQU+AoGjQJr3/n4X9+THSsXF+Ga7mxMc9x9SwOMebM9q6LDUoG7
-            cQIDAQAB
-            -----END PUBLIC KEY-----
+            <Pem_{_packageToken} Include="
+            {_publicKeyPem}
             " ProductName="ProductB" />
               </ItemGroup>
 
               <UsingTask
-                TaskName="NuSeal.ValidateLicenseTask_0_6_0"
-                AssemblyFile="$(NuSealAssembly_1_2_3)"
+                TaskName="NuSeal.ValidateLicenseTask_{_packageToken}"
+                AssemblyFile="$(NuSealAssembly_{_packageToken})"
                 TaskFactory="TaskHostFactory" />
 
             </Project>
@@ -71,37 +44,29 @@ public sealed class AssetsTests : IDisposable
         result.Should().Be(expectedContent);
     }
 
-    [Fact]
-    public void GenerateTargets_ReturnUniqueAsset_GivenDirectScope()
+    [Theory]
+    [InlineData("Warning", "Direct", null, "")]
+    [InlineData("Error", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
+    [InlineData("Error", "Direct", "'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'", "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
+    [InlineData("Warning", "Transitive", "'#(OutputType)' == 'Exe'", "Condition=\"'$(OutputType)' == 'Exe'\"")]
+    public void GenerateTargets_ReturnUniqueAsset(string validationMode, string validationScope, string? condition, string expectedCondition)
     {
-        var parameters1 = new ConsumerParameters(
-            nuSealAssetsPath: "path/to/nuseal/assets",
-            nuSealVersion: "1.2.3",
-            outputPath: _testDirectory,
-            packageId: "Prefix.PackageId1",
-            assemblyName: "Assembly1",
-            pems: GeneratePemData("ProductA"),
-            condition: null,
-            propsFile: null,
-            targetsFile: null,
-            validationMode: "Warning",
-            validationScope: "Direct");
+        var parameters = CreateParameters(validationMode, validationScope, condition, "ProductA");
 
         var expectedContent = $"""
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
-              <Target Name="NuSealValidateLicense_PrefixPackageId1"
+              <Target Name="NuSealValidateLicense_{_packageToken}"
                       AfterTargets="AfterBuild"
-                      >
+                      {expectedCondition}>
 
-                <NuSeal.ValidateLicenseTask_0_6_0
+                <NuSeal.ValidateLicenseTask_{_packageToken}
                   TargetAssemblyPath="$(TargetPath)"
-                  NuSealVersion="1.2.3"
+                  ProjectDirectory="$(MSBuildProjectDirectory)"
                   ProtectedPackageId="Prefix.PackageId1"
-                  ProtectedAssemblyName="Assembly1"
-                  Pems="@(Pem_PrefixPackageId1)"
-                  ValidationMode="Warning"
-                  ValidationScope="Direct"
+                  Pems="@(Pem_{_packageToken})"
+                  ValidationMode="{validationMode}"
+                  ValidationScope="{validationScope}"
                   />
 
               </Target>
@@ -109,138 +74,77 @@ public sealed class AssetsTests : IDisposable
             </Project>
             """;
 
-        var result = Assets.GenerateTargets(parameters1);
+        var result = Assets.GenerateTargets(parameters);
 
         result.Should().Be(expectedContent);
     }
 
     [Fact]
-    public void GenerateTargets_ReturnUniqueAsset_GivenTransitiveScope()
+    public void GeneratedAssets_AreValidXml()
     {
-        var parameters1 = new ConsumerParameters(
-            nuSealAssetsPath: "path/to/nuseal/assets",
-            nuSealVersion: "1.2.3",
-            outputPath: _testDirectory,
-            packageId: "Prefix.PackageId1",
-            assemblyName: "Assembly1",
-            pems: GeneratePemData("ProductA"),
-            condition: null,
-            propsFile: null,
-            targetsFile: null,
-            validationMode: "Warning",
-            validationScope: "Transitive");
+        var parameters = CreateParameters(validationMode: null, validationScope: "Transitive", condition: null, "ProductA", "ProductB");
 
-        var expectedContent = $"""
-            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+        var action = () =>
+        {
+            System.Xml.Linq.XDocument.Parse(Assets.GenerateProps(parameters));
+            System.Xml.Linq.XDocument.Parse(Assets.GenerateTargets(parameters));
+        };
 
-              <Target Name="NuSealValidateLicense_PrefixPackageId1"
-                      AfterTargets="AfterBuild"
-                      Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
-
-                <NuSeal.ValidateLicenseTask_0_6_0
-                  TargetAssemblyPath="$(TargetPath)"
-                  NuSealVersion="1.2.3"
-                  ProtectedPackageId="Prefix.PackageId1"
-                  ProtectedAssemblyName="Assembly1"
-                  Pems="@(Pem_PrefixPackageId1)"
-                  ValidationMode="Warning"
-                  ValidationScope="Transitive"
-                  />
-
-              </Target>
-
-            </Project>
-            """;
-
-        var result = Assets.GenerateTargets(parameters1);
-
-        result.Should().Be(expectedContent);
+        action.Should().NotThrow();
     }
 
-    [Fact]
-    public void GenerateTargets_ReturnUniqueAsset_GivenDirectScopeAndCondition()
+    // The packages of different authors are imported into the same project of the end user.
+    // Nothing in the generated assets may have the same name for two packages.
+    [Theory]
+    [InlineData("Author1.Package", "Author2.Package")]
+    [InlineData("Author.AB", "AuthorA.B")] // The IDs that differ only in the position of a dot.
+    [InlineData("Author.Package", "AuthorPackage")]
+    [InlineData("Author.Package", "Author-Package")] // The IDs that differ only in the characters that are not valid in every MSBuild name.
+    [InlineData("Author.Package", "Author_Package")]
+    public void GeneratedAssets_ShareNoNames_GivenDifferentPackages(string packageId1, string packageId2)
     {
-        var parameters1 = new ConsumerParameters(
-            nuSealAssetsPath: "path/to/nuseal/assets",
-            nuSealVersion: "1.2.3",
-            outputPath: _testDirectory,
-            packageId: "Prefix.PackageId1",
-            assemblyName: "Assembly1",
-            pems: GeneratePemData("ProductA"),
-            condition: "'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'",
-            propsFile: null,
-            targetsFile: null,
-            validationMode: "Warning",
-            validationScope: "Direct");
+        var parameters1 = CreateParameters(packageId1, "ProductA");
+        var parameters2 = CreateParameters(packageId2, "ProductA");
 
-        var expectedContent = $"""
-            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+        var names1 = GetNames(Assets.GenerateProps(parameters1)).Concat(GetNames(Assets.GenerateTargets(parameters1))).ToArray();
+        var names2 = GetNames(Assets.GenerateProps(parameters2)).Concat(GetNames(Assets.GenerateTargets(parameters2))).ToArray();
 
-              <Target Name="NuSealValidateLicense_PrefixPackageId1"
-                      AfterTargets="AfterBuild"
-                      Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
+        names1.Should().NotBeEmpty();
+        names1.Should().NotIntersectWith(names2);
 
-                <NuSeal.ValidateLicenseTask_0_6_0
-                  TargetAssemblyPath="$(TargetPath)"
-                  NuSealVersion="1.2.3"
-                  ProtectedPackageId="Prefix.PackageId1"
-                  ProtectedAssemblyName="Assembly1"
-                  Pems="@(Pem_PrefixPackageId1)"
-                  ValidationMode="Warning"
-                  ValidationScope="Direct"
-                  />
+        // The properties, the items, the registered task, the target, the task, and the file name of the assembly.
+        static IEnumerable<string> GetNames(string asset)
+        {
+            var document = System.Xml.Linq.XDocument.Parse(asset);
+            foreach (var element in document.Root!.Elements())
+            {
+                var elementName = element.Name.LocalName;
+                if (elementName == "PropertyGroup" || elementName == "ItemGroup")
+                {
+                    foreach (var child in element.Elements())
+                    {
+                        yield return child.Name.LocalName;
+                    }
+                }
+                else if (elementName == "UsingTask")
+                {
+                    yield return element.Attribute("TaskName")!.Value;
+                }
+                else if (elementName == "Target")
+                {
+                    yield return element.Attribute("Name")!.Value;
+                    foreach (var child in element.Elements())
+                    {
+                        yield return child.Name.LocalName;
+                    }
+                }
+            }
 
-              </Target>
-
-            </Project>
-            """;
-
-        var result = Assets.GenerateTargets(parameters1);
-
-        result.Should().Be(expectedContent);
-    }
-
-    [Fact]
-    public void GenerateTargets_ReturnUniqueAsset_GivenTransitiveScopeAndCondition()
-    {
-        var parameters1 = new ConsumerParameters(
-            nuSealAssetsPath: "path/to/nuseal/assets",
-            nuSealVersion: "1.2.3",
-            outputPath: _testDirectory,
-            packageId: "Prefix.PackageId1",
-            assemblyName: "Assembly1",
-            pems: GeneratePemData("ProductA"),
-            condition: "'#(OutputType)' == 'Exe'",
-            propsFile: null,
-            targetsFile: null,
-            validationMode: "Warning",
-            validationScope: "Transitive");
-
-        var expectedContent = $"""
-            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-
-              <Target Name="NuSealValidateLicense_PrefixPackageId1"
-                      AfterTargets="AfterBuild"
-                      Condition="'$(OutputType)' == 'Exe'">
-
-                <NuSeal.ValidateLicenseTask_0_6_0
-                  TargetAssemblyPath="$(TargetPath)"
-                  NuSealVersion="1.2.3"
-                  ProtectedPackageId="Prefix.PackageId1"
-                  ProtectedAssemblyName="Assembly1"
-                  Pems="@(Pem_PrefixPackageId1)"
-                  ValidationMode="Warning"
-                  ValidationScope="Transitive"
-                  />
-
-              </Target>
-
-            </Project>
-            """;
-
-        var result = Assets.GenerateTargets(parameters1);
-
-        result.Should().Be(expectedContent);
+            foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(asset, @"NuSeal_[A-Za-z0-9_]+.dll"))
+            {
+                yield return match.Value;
+            }
+        }
     }
 
     [Fact]
@@ -351,6 +255,63 @@ public sealed class AssetsTests : IDisposable
     }
 
     [Fact]
+    public void RemoveProjectTags_RemovesXmlDeclarationAndAnythingOutsideProjectTags()
+    {
+        var input = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <!-- Some header -->
+            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+                <PropertyGroup>
+                    <TestProperty>TestValue</TestProperty>
+                </PropertyGroup>
+            </Project>
+
+            """;
+
+        var expected = """
+
+                <PropertyGroup>
+                    <TestProperty>TestValue</TestProperty>
+                </PropertyGroup>
+
+            """;
+
+        var result = Assets.RemoveProjectTags(input, "filename");
+
+        result.Should().Be(expected);
+    }
+
+    [Fact]
+    public void AppendConsumerAsset_ReturnsValidXml_GivenAssetWithXmlDeclaration()
+    {
+        var input = """
+            <Project>
+                <PropertyGroup>
+                    <NuSealVersion>1.0.0</NuSealVersion>
+                </PropertyGroup>
+            </Project>
+            """;
+
+        var consumerAssetFile = Path.Combine(_testDirectory, "consumer.props");
+        var consumerAsset = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+                <PropertyGroup>
+                    <TestProperty>TestValue</TestProperty>
+                </PropertyGroup>
+            </Project>
+            """;
+        File.WriteAllText(consumerAssetFile, consumerAsset);
+
+        var result = Assets.AppendConsumerAsset(input, consumerAssetFile);
+
+        result.Should().NotContain("<?xml");
+        var document = System.Xml.Linq.XDocument.Parse(result);
+        document.Descendants("TestProperty").Should().ContainSingle();
+        document.Descendants("NuSealVersion").Should().ContainSingle();
+    }
+
+    [Fact]
     public void RemoveProjectTags_ThrowsArgumentException_GivenNoProjectStartTag()
     {
         var input = """
@@ -450,26 +411,6 @@ public sealed class AssetsTests : IDisposable
         result.Should().Be("\n");
     }
 
-    private static PemData[] GeneratePemData(params string[] productNames)
-    {
-        return productNames.Select(productName =>
-        {
-            var publicKeyPem = """
-            -----BEGIN PUBLIC KEY-----
-            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
-            +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa
-            zrK3RH/Ulq0tLrQXKBRZVP2rot4SWWYcdncnvYIiXSpAK2kisxYX1BL56wAEigKX
-            CoCmQl8YleATGf2EEZ80tOmL6eEtJZ3rFxcaIbdx6z10XwIkvMM4CgbEPIpGZqva
-            lceYsQ/KioeoxbyjBiNOu3DnkjpzhgbDg/dMKMVvZ1DiJBWvaKkToVDpfGFFpwUs
-            OEvTfMysHGQ/YqQU+AoGjQJr3/n4X9+THSsXF+Ga7mxMc9x9SwOMebM9q6LDUoG7
-            cQIDAQAB
-            -----END PUBLIC KEY-----
-            """;
-
-            return new PemData(productName, publicKeyPem);
-        }).ToArray();
-    }
-
     public void Dispose()
     {
         try
@@ -480,4 +421,40 @@ public sealed class AssetsTests : IDisposable
         {
         }
     }
+
+    private static readonly string _packageToken = PackageAssembly.GetToken("Prefix.PackageId1");
+
+    private ConsumerParameters CreateParameters(string? validationMode, string? validationScope, string? condition, params string[] productNames)
+        => CreateParameters("Prefix.PackageId1", validationMode, validationScope, condition, productNames);
+
+    private ConsumerParameters CreateParameters(string packageId, params string[] productNames)
+        => CreateParameters(packageId, validationMode: null, validationScope: null, condition: null, productNames);
+
+    private ConsumerParameters CreateParameters(string packageId, string? validationMode, string? validationScope, string? condition, string[] productNames)
+        => new(
+            outputPath: _testDirectory,
+            packageId: packageId,
+            pems: GeneratePemData(productNames),
+            condition: condition,
+            propsFile: null,
+            targetsFile: null,
+            validationMode: validationMode,
+            validationScope: validationScope);
+
+    private static PemData[] GeneratePemData(params string[] productNames)
+    {
+        return productNames.Select(productName => new PemData(productName, _publicKeyPem)).ToArray();
+    }
+
+    private const string _publicKeyPem = """
+        -----BEGIN PUBLIC KEY-----
+        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAygsSRxp1MInUqDz2nPk+
+        +BPP8ojPdydEg8inQbx7SonV+HBuUfRnbhp/0w298bQP0X1fz+RwnjUDdakV9vsa
+        zrK3RH/Ulq0tLrQXKBRZVP2rot4SWWYcdncnvYIiXSpAK2kisxYX1BL56wAEigKX
+        CoCmQl8YleATGf2EEZ80tOmL6eEtJZ3rFxcaIbdx6z10XwIkvMM4CgbEPIpGZqva
+        lceYsQ/KioeoxbyjBiNOu3DnkjpzhgbDg/dMKMVvZ1DiJBWvaKkToVDpfGFFpwUs
+        OEvTfMysHGQ/YqQU+AoGjQJr3/n4X9+THSsXF+Ga7mxMc9x9SwOMebM9q6LDUoG7
+        cQIDAQAB
+        -----END PUBLIC KEY-----
+        """;
 }

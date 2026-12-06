@@ -212,6 +212,70 @@ public sealed class LicenseValidatorTests
     }
 
     [Fact]
+    public void ReturnsInvalid_GivenTamperedPayload()
+    {
+        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var parts = GenerateValidLicense().Split('.');
+        var otherPayload = GenerateLicense(GenerateRsaKeyPair().PrivateKeyPem).Split('.')[1];
+        var tamperedLicense = $"{parts[0]}.{otherPayload}.{parts[2]}";
+
+        var result = LicenseValidator.Validate(pemData, tamperedLicense);
+
+        result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    [Fact]
+    public void ReturnsInvalid_GivenTamperedSignature()
+    {
+        var pemData = new PemData(_productName, _keyPair.PublicKeyPem);
+        var parts = GenerateValidLicense().Split('.');
+        var signature = parts[2].ToCharArray();
+        signature[10] = signature[10] == 'A' ? 'B' : 'A';
+        var tamperedLicense = $"{parts[0]}.{parts[1]}.{new string(signature)}";
+
+        var result = LicenseValidator.Validate(pemData, tamperedLicense);
+
+        result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    [Fact]
+    public void ReturnsValid_GivenPublicKeyInPkcs1Format()
+    {
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(_keyPair.PrivateKeyPem);
+        var pemData = new PemData(_productName, rsa.ExportRSAPublicKeyPem());
+        var validLicense = GenerateValidLicense();
+
+        var result = LicenseValidator.Validate(pemData, validLicense);
+
+        result.Should().Be(LicenseValidationResult.Valid);
+    }
+
+    [Fact]
+    public void ReturnsValid_GivenPublicKeyWithSpacesInsteadOfNewLines()
+    {
+        // That's how the task receives it. The PEM is kept in an XML attribute, where new lines end up as spaces.
+        var publicKeyPem = _keyPair.PublicKeyPem.Replace("\r", "").Replace("\n", " ");
+        var pemData = new PemData(_productName, publicKeyPem);
+        var validLicense = GenerateValidLicense();
+
+        var result = LicenseValidator.Validate(pemData, validLicense);
+
+        result.Should().Be(LicenseValidationResult.Valid);
+    }
+
+    [Fact]
+    public void ReturnsInvalid_GivenPrivateKeyAsPublicKey()
+    {
+        var pemData = new PemData(_productName, _keyPair.PrivateKeyPem);
+        var validLicense = GenerateValidLicense();
+
+        var result = LicenseValidator.Validate(pemData, validLicense);
+
+        result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    [Fact]
     public void ReturnsInvalid_GivenNullPublicKey()
     {
         var pemData = new PemData(_productName, null!);
@@ -305,6 +369,138 @@ public sealed class LicenseValidatorTests
         var result = LicenseValidator.Validate(pemData, "   ");
 
         result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    // The licenses may be created with other tools too, and they may contain claims we don't know about.
+    [Fact]
+    public void ReturnsValid_GivenLicenseWithAdditionalClaims()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var license = SignLicense($$"""
+            {
+              "aud": ["First", "Second"],
+              "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": "admin",
+              "features": { "product": "Nested", "exp": 1, "list": [1, 2, { "nbf": 99999999999 }] },
+              "note": "naïve 😀 <tag> & \"quotes\"",
+              "seats": 2.5,
+              "trial": false,
+              "edition": null,
+              "product": "{{_productName}}",
+              "nbf": {{now.AddDays(-1).ToUnixTimeSeconds()}},
+              "exp": {{now.AddDays(1).ToUnixTimeSeconds()}}
+            }
+            """);
+
+        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+
+        result.Should().Be(LicenseValidationResult.Valid);
+    }
+
+    [Theory]
+    [InlineData("RS256", nameof(LicenseValidationResult.Valid))]
+    [InlineData("rs256", nameof(LicenseValidationResult.Valid))]
+    [InlineData("RS384", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("HS256", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("none", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("", nameof(LicenseValidationResult.Invalid))]
+    public void ReturnsExpectedResult_GivenAlgHeader(string alg, string expected)
+    {
+        var license = SignLicense(ValidPayload(), header: $$"""{"alg":"{{alg}}","typ":"JWT"}""");
+
+        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+
+        result.ToString().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("""{"alg":null}""")]
+    [InlineData("""{"alg":256}""")]
+    [InlineData("""{"alg":["RS256"]}""")]
+    [InlineData("""{"header":{"alg":"RS256"}}""")]
+    [InlineData("""["RS256"]""")]
+    [InlineData("\"RS256\"")]
+    [InlineData("not json")]
+    public void ReturnsInvalid_GivenMalformedHeader(string header)
+    {
+        var license = SignLicense(ValidPayload(), header);
+
+        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+
+        result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    // The payloads are properly signed here. We're testing that unexpected content results in an invalid license, not in an exception.
+    [Theory]
+    [InlineData("""{"product":null,"nbf":{nbf},"exp":{exp}}""")]
+    [InlineData("""{"product":5,"nbf":{nbf},"exp":{exp}}""")]
+    [InlineData("""{"product":["TestProduct"],"nbf":{nbf},"exp":{exp}}""")]
+    [InlineData("""{"claims":{"product":"TestProduct"},"nbf":{nbf},"exp":{exp}}""")]
+    [InlineData("""{"product":"TestProduct","nbf":"{nbf}","exp":{exp}}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf},"exp":"{exp}"}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf}.5,"exp":{exp}}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf},"exp":{exp}.0}""")]
+    [InlineData("""{"product":"TestProduct","nbf":null,"exp":{exp}}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf},"exp":null}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf},"exp":99999999999999999999}""")]
+    [InlineData("""{"product":"TestProduct","nbf":{nbf},"exp":9223372036854775807}""")]
+    [InlineData("""["product","TestProduct"]""")]
+    [InlineData("\"TestProduct\"")]
+    [InlineData("not json")]
+    [InlineData("")]
+    public void ReturnsInvalid_GivenSignedLicenseWithMalformedPayload(string payload)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var license = SignLicense(payload
+            .Replace("{nbf}", now.AddDays(-1).ToUnixTimeSeconds().ToString())
+            .Replace("{exp}", now.AddDays(1).ToUnixTimeSeconds().ToString()));
+
+        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+
+        result.Should().Be(LicenseValidationResult.Invalid);
+    }
+
+    [Theory]
+    [InlineData("10", nameof(LicenseValidationResult.ExpiredWithinGracePeriod))]
+    [InlineData("2", nameof(LicenseValidationResult.ExpiredOutsideGracePeriod))]
+    [InlineData("0", nameof(LicenseValidationResult.ExpiredOutsideGracePeriod))]
+    [InlineData("-10", nameof(LicenseValidationResult.ExpiredOutsideGracePeriod))]
+    [InlineData("\"10\"", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("10.5", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("null", nameof(LicenseValidationResult.Invalid))]
+    [InlineData("99999999999", nameof(LicenseValidationResult.Invalid))]
+    public void ReturnsExpectedResult_GivenExpiredLicenseWithGracePeriodClaim(string gracePeriodDays, string expected)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var license = SignLicense($$"""
+            {
+              "product": "{{_productName}}",
+              "nbf": {{now.AddDays(-30).ToUnixTimeSeconds()}},
+              "exp": {{now.AddDays(-5).ToUnixTimeSeconds()}},
+              "grace_period_days": {{gracePeriodDays}}
+            }
+            """);
+
+        var result = LicenseValidator.Validate(new PemData(_productName, _keyPair.PublicKeyPem), license);
+
+        result.ToString().Should().Be(expected);
+    }
+
+    private string ValidPayload()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return $$"""{"product":"{{_productName}}","nbf":{{now.AddDays(-1).ToUnixTimeSeconds()}},"exp":{{now.AddDays(1).ToUnixTimeSeconds()}}}""";
+    }
+
+    // Creates a properly signed license with arbitrary content.
+    private string SignLicense(string payload, string header = """{"alg":"RS256","typ":"JWT"}""")
+    {
+        using var rsa = RSA.Create();
+        rsa.ImportFromPem(_keyPair.PrivateKeyPem.AsSpan());
+
+        var data = $"{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(header))}.{Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(payload))}";
+        var signature = rsa.SignData(Encoding.UTF8.GetBytes(data), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+
+        return $"{data}.{Base64UrlEncoder.Encode(signature)}";
     }
 
     private string GenerateValidLicense() => GenerateLicense();

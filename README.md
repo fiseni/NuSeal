@@ -12,7 +12,7 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
 <strong>Packages:</strong>
 
 1. [NuSeal](https://www.nuget.org/packages/NuSeal) - Core package that validates licenses during build time (`netstandard2.0` library)
-2. [NuSeal.Generator](https://www.nuget.org/packages/NuSeal.Generator) - Helper package for generating RSA key pairs and licenses (`net8.0` library)
+2. [NuSeal.Generator](https://www.nuget.org/packages/NuSeal.Generator) - Helper package for generating RSA key pairs and licenses (`net10.0` library)
 
 ## Table of Contents
 - [TL;DR](#tldr)
@@ -29,6 +29,8 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
   - [4. Output Path](#4-output-path)
   - [5. Merging custom assets](#5-merging-custom-assets)
   - [6. Disable packing assets](#6-disable-packing-assets)
+  - [7. Allowed licenses](#7-allowed-licenses)
+- [Errors and Warnings](#errors-and-warnings)
 
 ## TL;DR
 
@@ -36,7 +38,7 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
 - Authors create licenses for their users using `NuSeal.Generator` package. License files are named `YourProductName.lic`.
 - Authors install the `NuSeal` package in their NuGet package to protect it.
 - Authors add `NuSealPem` item providing the path to the public key PEM and the name of the product.
-- End users obtain a license file and place it anywhere in their project directory tree.
+- End users obtain a license file and place it in their project directory, or in any of its parent directories.
 
 ## For Package Authors
 
@@ -99,11 +101,11 @@ Parameters explained:
 
 ### 3. Protect Your NuGet Package
 
-To protect your NuGet package, add the `NuSeal` package as a dependency:
+To protect your NuGet package, add a reference to the `NuSeal` package. It's needed only while building and packing your package, so mark it with `PrivateAssets="all"`. It should not become a dependency of your package.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="NuSeal" Version="0.6.0" />
+  <PackageReference Include="NuSeal" Version="0.6.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -132,8 +134,10 @@ End users of your protected NuGet package need to:
 
 1. Obtain a license file from you (the package author)
 2. Place the license file in one of these locations:
-   - In the solution/repository root directory.
-   - Anywhere in the directory tree.
+   - In the project directory.
+   - In any parent directory of the project (e.g. the solution/repository root directory, or outside the repository in the same tree).
+
+The build output directory and its parent directories are searched as well.
 
 The license file should be named `YourProductName.lic`. <strong>Important:</strong> Avoid checking the license file into source control to prevent leaks.
 
@@ -142,7 +146,9 @@ The license file should be named `YourProductName.lic`. <strong>Important:</stro
 The default behavior of NuSeal is as follows.
 
 - The `YourPackageId.props` and `YourPackageId.targets` assets are generated in the build output path.
-- The generated assets are packed into the NuGet package under the `build` folder.
+- The generated assets `YourPackageId.props` and `YourPackageId.targets` are packed into the NuGet package under the `build` folder.
+- An assembly that contains the validation task is created for your package, and it's packed into the NuGet package under the `tools` folder.
+- The validation doesn't depend on the `NuSeal` package being available on the end user's machine. The end users may consume protected packages from different authors, built with different NuSeal versions. The names of the assembly and the task are unique for your package, so the packages never interfere with each other.
 - License validation is executed for direct consumers of the protected package.
 - If no license is found, the build fails with an error.
 - The license is validated against the following criteria:
@@ -233,6 +239,68 @@ Authors may have a different strategy for generating NuGet packages (e.g. they u
   <NuSealPackAssets>disable</NuSealPackAssets>
 </PropertyGroup>
 ```
+
+Note that the generated assets load the validation task from the `tools` folder of your package. In this case, you must pack the assembly created for your package into that folder too. The name of the assembly is unique for your package (e.g. `NuSeal_1f0c5a2b9d3e4f67.dll`), and its path is available in the `NuSealPackageAssembly` property once the assets are generated.
+
+```xml
+<Target Name="PackNuSealAssets" AfterTargets="NuSealPrepareAssetsForConsumer">
+  <ItemGroup>
+    <None Include="$(OutputPath)\$(PackageId).props" Pack="true" PackagePath="build\" Visible="false"/>
+    <None Include="$(OutputPath)\$(PackageId).targets" Pack="true" PackagePath="build\" Visible="false"/>
+    <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools\" Visible="false"/>
+  </ItemGroup>
+</Target>
+```
+
+### 7. Allowed licenses
+
+Some packages are dual-licensed; e.g. they're free under an open-source license, and require a commercial license otherwise. Authors may define the licenses for which the license file is not required.
+
+```xml
+<ItemGroup>
+  <NuSealPem Include="public_key.pem" ProductName="YourProductName" AllowedLicenses="AGPL-3.0;MIT" />
+</ItemGroup>
+```
+
+End users that use the package under one of these licenses declare it in their project, and the validation is skipped. The name of the property is the product name followed by `License`.
+
+```xml
+<PropertyGroup>
+  <YourProductNameLicense>AGPL-3.0</YourProductNameLicense>
+</PropertyGroup>
+```
+
+MSBuild property names may contain only letters, digits, underscores and hyphens. Any other character in the product name is replaced with an underscore; e.g. for `Your.Product` the property is `Your_ProductLicense`.
+
+## Errors and Warnings
+
+Every error, warning and message emitted by NuSeal has a code, so they can be identified and filtered.
+
+While building and packing the protected package (for package authors):
+
+| Code | Severity | Description |
+|---|---|---|
+| NUSEAL001 | Warning | The `NuSeal` package reference is not marked with `PrivateAssets="all"`. |
+| NUSEAL002 | Error | The output path is empty. |
+| NUSEAL003 | Error | The `PackageId` property is not defined. |
+| NUSEAL004 | Error | No `NuSealPem` items are defined. |
+| NUSEAL005 | Error | The PEM file defined in `NuSealPem` doesn't exist. |
+| NUSEAL006 | Error | A `NuSealPem` item has no `ProductName` metadata. |
+| NUSEAL007 | Error | The PEM file contains something other than an RSA public key (e.g. the private key). |
+| NUSEAL008 | Error | The assets could not be generated due to an unexpected failure. |
+
+While building a project that consumes the protected package (for end users):
+
+| Code | Severity | Description |
+|---|---|---|
+| NUSEAL101 | Error or Warning* | No license file is found. The message states the expected file name. |
+| NUSEAL102 | Error or Warning* | A license file is found, but it's not valid (e.g. it's signed with another key, it's issued for another product, it's not valid yet, or the file is not a license at all). The message states the path of the file. |
+| NUSEAL103 | Error or Warning* | The license has expired. |
+| NUSEAL104 | Warning | The license has expired, but it's within the grace period. |
+| NUSEAL105 | Message | The validation could not be performed due to an unexpected failure, and it was skipped. |
+| NUSEAL106 | Message | The validation was skipped, the validation task received invalid arguments. |
+
+\* An error by default, a warning if the author has set the [validation mode](#1-validation-mode) to `Warning`.
 
 ## Give a Star! :star:
 If you like or are using this project please give it a star. Thanks!

@@ -1,10 +1,6 @@
-﻿using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.OpenSsl;
-using Org.BouncyCastle.Security;
-using System;
-using System.IO;
+﻿using System;
+using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 
 namespace NuSeal;
 
@@ -12,6 +8,7 @@ namespace NuSeal;
 // But, that package has ungodly amount of dependencies.
 // We have to pack all dlls in the tasks folder, so having that dependency is not acceptable.
 // We'll parse and validate the token manually.
+// For the same reason we don't use System.Text.Json either (see JsonObject).
 internal class LicenseValidator
 {
     internal static LicenseValidationResult Validate(PemData pem, string license)
@@ -35,8 +32,7 @@ internal class LicenseValidator
             if (VerifySignature(pem, parts) is false)
                 return LicenseValidationResult.Invalid;
 
-            var payloadBytes = Base64UrlDecode(parts[1]);
-            var payload = JsonDocument.Parse(payloadBytes).RootElement;
+            var payload = JsonObject.Parse(Base64UrlDecode(parts[1]));
 
             if (VerifyProductName(payload, pem.ProductName) is false)
                 return LicenseValidationResult.Invalid;
@@ -51,74 +47,51 @@ internal class LicenseValidator
 
     private static bool VerifyHeader(string[] parts)
     {
-        var headerBytes = Base64UrlDecode(parts[0]);
-        var header = JsonDocument.Parse(headerBytes).RootElement;
+        var header = JsonObject.Parse(Base64UrlDecode(parts[0]));
 
-        if (!header.TryGetProperty("alg", out var alg))
-            return false;
-
-        return string.Equals(alg.GetString(), "RS256", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(header.GetString("alg"), "RS256", StringComparison.OrdinalIgnoreCase);
     }
 
-    // Note: RSA ImportFromPem is available in .NET 5.0 and later
-    // We'll use BouncyCastle for netstandard2.0
+    // RS256 is RSASSA-PKCS1-v1_5 using SHA-256.
+    // Note: RSA ImportFromPem is available in .NET 5.0 and later. We read the PEM manually for netstandard2.0.
     private static bool VerifySignature(PemData pem, string[] parts)
     {
         var signatureBytes = Base64UrlDecode(parts[2]);
         var data = Encoding.UTF8.GetBytes($"{parts[0]}.{parts[1]}");
 
-        var publicKey = GetRsaPublicKeyParameters(pem.PublicKeyPem);
-        var verifier = SignerUtilities.GetSigner("SHA256withRSA");
-        verifier.Init(false, publicKey);
-        verifier.BlockUpdate(data, 0, data.Length);
+        using var rsa = RSA.Create();
+        rsa.ImportParameters(RsaPublicKeyReader.Read(pem.PublicKeyPem));
 
-        return verifier.VerifySignature(signatureBytes);
-
-        static RsaKeyParameters GetRsaPublicKeyParameters(string pemKey)
-        {
-            using var reader = new StringReader(pemKey);
-            var pemReader = new PemReader(reader);
-            var obj = pemReader.ReadObject();
-
-            if (obj is RsaKeyParameters rsaKeyParams && !rsaKeyParams.IsPrivate)
-            {
-                return rsaKeyParams;
-            }
-            throw new ArgumentException("PEM string does not contain a valid RSA public key.", nameof(pemKey));
-        }
+        return rsa.VerifyData(data, signatureBytes, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
     }
 
-    private static bool VerifyProductName(JsonElement payload, string productName)
+    private static bool VerifyProductName(JsonObject payload, string productName)
     {
-        if (!payload.TryGetProperty("product", out var productClaim))
-            return false;
-
-        return string.Equals(productClaim.GetString(), productName, StringComparison.OrdinalIgnoreCase);
+        return string.Equals(payload.GetString("product"), productName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static LicenseValidationResult VerifyLifetime(JsonElement payload)
+    private static LicenseValidationResult VerifyLifetime(JsonObject payload)
     {
         var clockSkewInMinutes = 5;
         var now = DateTimeOffset.UtcNow;
 
-        if (!payload.TryGetProperty("nbf", out var nbf)
-            || !payload.TryGetProperty("exp", out var exp))
+        if (payload.GetInt64("nbf") is not long nbf
+            || payload.GetInt64("exp") is not long exp)
         {
             return LicenseValidationResult.Invalid;
         }
 
-        var nbfUtc = DateTimeOffset.FromUnixTimeSeconds(nbf.GetInt64()).UtcDateTime.AddMinutes(-1 * clockSkewInMinutes);
+        var nbfUtc = DateTimeOffset.FromUnixTimeSeconds(nbf).UtcDateTime.AddMinutes(-1 * clockSkewInMinutes);
         if (now < nbfUtc)
         {
             return LicenseValidationResult.Invalid;
         }
 
-        var expUtc = DateTimeOffset.FromUnixTimeSeconds(exp.GetInt64()).UtcDateTime.AddMinutes(clockSkewInMinutes);
+        var expUtc = DateTimeOffset.FromUnixTimeSeconds(exp).UtcDateTime.AddMinutes(clockSkewInMinutes);
         if (now > expUtc)
         {
-            if (payload.TryGetProperty("grace_period_days", out var gracePeriodDaysElement))
+            if (payload.GetInt32("grace_period_days") is int gracePeriodDays)
             {
-                var gracePeriodDays = gracePeriodDaysElement.GetInt32();
                 if (gracePeriodDays > 0 && now <= expUtc.AddDays(gracePeriodDays))
                     return LicenseValidationResult.ExpiredWithinGracePeriod;
             }

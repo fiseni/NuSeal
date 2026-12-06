@@ -1,36 +1,41 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
   <Target Name="NuSealPrepareAssetsForConsumer"
-          BeforeTargets="Build">
+          BeforeTargets="Build;_GetPackageFiles">
+
+    <Warning
+        Code="NUSEAL001"
+        Condition="'%(PackageReference.Identity)' == 'NuSeal' And '%(PackageReference.PrivateAssets)' != 'all'"
+        Text="Set PrivateAssets=&quot;all&quot; on the NuSeal package reference, so it's not added as a dependency of the '$(PackageId)' package."
+        />
 
     <PropertyGroup>
       <NuSealOutputPath Condition="!Exists('$(NuSealOutputPath)')">$(OutputPath)</NuSealOutputPath>
     </PropertyGroup>
 
     <NuSeal.GenerateConsumerAssetsTask
-        NuSealAssetsPath="$(MSBuildThisFileDirectory)"
-        NuSealVersion=""
         ConsumerOutputPath="$(NuSealOutputPath)"
         ConsumerPackageId="$(PackageId)"
-        ConsumerAssemblyName="$(AssemblyName)"
         ConsumerPems="@(NuSealPem)"
         ConsumerCondition="$(NuSealCondition)"
         ConsumerPropsFile="$(NuSealIncludePropsFile)"
         ConsumerTargetsFile="$(NuSealIncludeTargetsFile)"
         ValidationMode ="$(NuSealValidationMode)"
-        ValidationScope ="$(NuSealValidationScope)"
-        />
+        ValidationScope ="$(NuSealValidationScope)">
+      <Output TaskParameter="NuSealPackageAssembly" PropertyName="NuSealPackageAssembly" />
+    </NuSeal.GenerateConsumerAssetsTask>
 
     <ItemGroup Condition="'$(NuSealPackAssets)' != 'disable'">
       <None Include="$(NuSealOutputPath)\$(PackageId).props" Pack="true" PackagePath="build\$(PackageId).props" Visible="false"/>
       <None Include="$(NuSealOutputPath)\$(PackageId).targets" Pack="true" PackagePath="build\$(PackageId).targets" Visible="false"/>
+      <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools\" Visible="false"/>
     </ItemGroup>
 
     <ItemGroup Condition="'$(NuSealPackAssets)' != 'disable' AND '$(NuSealValidationScope)' == 'Transitive'">
       <None Include="$(NuSealOutputPath)\$(PackageId).props" Pack="true" PackagePath="buildTransitive\$(PackageId).props" Visible="false"/>
       <None Include="$(NuSealOutputPath)\$(PackageId).targets" Pack="true" PackagePath="buildTransitive\$(PackageId).targets" Visible="false"/>
     </ItemGroup>
-    
+
   </Target>
-  
+
 </Project>
