@@ -8,7 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: contains(github.event.release.tag_name, 'nuseal-generator-v')
+    permissions:
+      contents: read
+      id-token: write # Required by NuGet trusted publishing (OIDC).
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.release.tag_name, 'nuseal-generator-v')
 
     steps:
     - name: Checkout
