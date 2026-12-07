@@ -3,16 +3,24 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <PackageId>AuthorPackage</PackageId>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NuSeal" Version="0.6.0" />
+    <PackageReference Include="NuSeal" Version="0.7.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <NuSealPem Include="public_key.pem" ProductName="YourProductName" />
   </ItemGroup>
+
+  <PropertyGroup>
+    <NuSealBannerOnInvalidLicense>
+      $(PackageId) requires a license.
+      Get one at https://example.com/pricing
+    </NuSealBannerOnInvalidLicense>
+  </PropertyGroup>
 
 </Project>
