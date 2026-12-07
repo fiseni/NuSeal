@@ -18,6 +18,10 @@ spelling_exclusion_path = exclusion.dic
 [*.{sh,bash}]
 end_of_line = lf
 
+# Yaml files
+[*.{yml,yaml}]
+end_of_line = lf
+
 # Verify settings
 [*.{received,verified}.{json,txt,xml}]
 charset = utf-8-bom
@@ -143,7 +147,7 @@ dotnet_naming_symbols.interface.applicable_accessibilities = public, internal, p
 dotnet_naming_symbols.interface.required_modifiers = 
 
 dotnet_naming_symbols.constants.applicable_kinds = field, local
-dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
 dotnet_naming_symbols.constants.required_modifiers = const
 
 dotnet_naming_symbols.private_field.applicable_kinds = field
@@ -190,6 +194,11 @@ dotnet_naming_style._fieldname.required_prefix = _
 dotnet_naming_style._fieldname.required_suffix = 
 dotnet_naming_style._fieldname.word_separator = 
 dotnet_naming_style._fieldname.capitalization = camel_case
+
+dotnet_naming_style.all_upper_case.required_prefix = 
+dotnet_naming_style.all_upper_case.required_suffix = 
+dotnet_naming_style.all_upper_case.word_separator = 
+dotnet_naming_style.all_upper_case.capitalization = all_upper
 
 # Analyzers
 
