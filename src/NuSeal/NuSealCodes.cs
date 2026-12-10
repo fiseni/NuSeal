@@ -25,6 +25,8 @@ internal static class NuSealCodes
     public const string ValidationScopeNotValid = "NUSEAL014";
     public const string IncludedFileNotFound = "NUSEAL015";
     public const string IncludedFileNotValid = "NUSEAL016";
+    public const string PackAssetsNotValid = "NUSEAL017";
+    public const string ConditionCheckNotValid = "NUSEAL018";
 
 
     public const string LicenseNotFound = "NUSEAL101";

@@ -352,6 +352,8 @@ Everything you define is validated, and the problems are reported together. Noth
 | NUSEAL014 | Error | The value of `NuSealValidationScope` is not valid. The message states the available values. |
 | NUSEAL015 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` doesn't exist. |
 | NUSEAL016 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` is not a valid MSBuild file. |
+| NUSEAL017 | Error | The value of `NuSealPackAssets` is not valid. The message states the available values. |
+| NUSEAL018 | Error | The value of `NuSealConditionCheck` is not valid. The message states the available values. |
 
 While building a project that consumes the protected package (for end users):
 

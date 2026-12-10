@@ -15,6 +15,18 @@
         Text="Set PrivateAssets=&quot;all&quot; on the NuSeal package reference, so it's not added as a dependency of the '$(PackageId)' package."
         />
 
+    <Error
+        Code="NUSEAL017"
+        Condition="'$(NuSealPackAssets)' != '' And '$(NuSealPackAssets)' != 'disable'"
+        Text="The value '$(NuSealPackAssets)' of `NuSealPackAssets` is not valid. The available values are: disable."
+        />
+
+    <Error
+        Code="NUSEAL018"
+        Condition="'$(NuSealConditionCheck)' != '' And '$(NuSealConditionCheck)' != 'disable'"
+        Text="The value '$(NuSealConditionCheck)' of `NuSealConditionCheck` is not valid. The available values are: disable."
+        />
+
     <PropertyGroup>
       <!-- The directory may not exist yet, the task creates it. -->
       <NuSealOutputPath Condition="'$(NuSealOutputPath)' == ''">$(OutputPath)</NuSealOutputPath>
