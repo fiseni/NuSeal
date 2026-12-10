@@ -109,6 +109,24 @@ public sealed class NuSealCodesTests
         error.Index.Should().BeLessThan(content.IndexOf("<NuSeal.GenerateConsumerAssetsTask"));
     }
 
+    // The generated files are not known to MSBuild, so the targets file removes them when the project is cleaned.
+    // Only the build output path is cleaned. Nothing is deleted from the directory the author has defined in NuSealOutputPath.
+    // The assembly created for the package is found by its name; the pattern must match the names we generate, and nothing shorter or longer.
+    [Fact]
+    public void TargetsFile_RemovesTheGeneratedFilesOnClean()
+    {
+        var content = File.ReadAllText(Path.Combine(GetRepositoryRoot(), "src", "NuSeal", "build", "NuSeal.targets"));
+
+        content.Should().MatchRegex("<Target Name=\"NuSealClean\"\\s+AfterTargets=\"Clean\"\\s+Condition=\"'\\$\\(NuSealOutputPath\\)' == ''\">");
+        content.Should().Contain("<_NuSealCleanFile Include=\"$(OutputPath)\\$(PackageId).props\" />");
+        content.Should().Contain("<_NuSealCleanFile Include=\"$(OutputPath)\\$(PackageId).targets\" />");
+
+        var assemblyPattern = Regex.Match(content, "<_NuSealCleanFile Include=\"\\$\\(OutputPath\\)\\\\([^\"]*\\.dll)\" />").Groups[1].Value;
+        var assemblyName = $"{PackageAssembly.GetAssemblyName("Prefix.PackageId1")}.dll";
+        assemblyPattern.Should().HaveLength(assemblyName.Length);
+        Regex.IsMatch(assemblyName, "^" + Regex.Escape(assemblyPattern).Replace("\\?", "[0-9a-f]") + "$").Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("README.md")]
     [InlineData("readme-nuget.md")]

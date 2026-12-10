@@ -101,4 +101,24 @@
 
   </Target>
 
+  <!--
+    Removes the generated files from the build output path when the project is cleaned. MSBuild doesn't know about them;
+    they are generated after it has recorded the files that the build has written.
+    If the author has defined NuSealOutputPath, the files are in a directory of their choice, and we don't delete anything there.
+    The name of the assembly created for the package ends with a token of 16 characters.
+  -->
+  <Target Name="NuSealClean"
+          AfterTargets="Clean"
+          Condition="'$(NuSealOutputPath)' == ''">
+
+    <ItemGroup Condition="'$(OutputPath)' != '' And '$(PackageId)' != ''">
+      <_NuSealCleanFile Include="$(OutputPath)\$(PackageId).props" />
+      <_NuSealCleanFile Include="$(OutputPath)\$(PackageId).targets" />
+      <_NuSealCleanFile Include="$(OutputPath)\NuSeal_????????????????.dll" />
+    </ItemGroup>
+
+    <Delete Files="@(_NuSealCleanFile)" ContinueOnError="true" />
+
+  </Target>
+
 </Project>
