@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace NuSeal;
 
@@ -32,19 +33,11 @@ internal class ConsumerParameters
         PackageAssemblyName = PackageAssembly.GetAssemblyName(packageId);
         PackageTaskName = PackageAssembly.GetTaskName(packageId);
 
-        string? conditionExpression;
-        if (string.IsNullOrWhiteSpace(condition))
+        var conditionExpression = ParseCondition(condition);
+        CustomCondition = conditionExpression;
+        if (conditionExpression is null && Options.ValidationScope == NuSealValidationScope.Transitive)
         {
-            conditionExpression = Options.ValidationScope == NuSealValidationScope.Transitive
-                ? "'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'"
-                : null;
-        }
-        else
-        {
-            var parsedCondition = condition!.Replace("##", "@").Replace("#", "$");
-            conditionExpression = parsedCondition.Length >= 2 && parsedCondition[0] == '"' && parsedCondition[parsedCondition.Length - 1] == '"'
-                ? parsedCondition.Substring(1, parsedCondition.Length - 2)
-                : parsedCondition;
+            conditionExpression = "'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'";
         }
 
         var licenseConditions = pems
@@ -59,13 +52,14 @@ internal class ConsumerParameters
         conditions.AddRange(licenseConditions);
 
         TargetCondition = conditions.Count > 0
-            ? $"Condition=\"{string.Join(" And ", conditions)}\""
+            ? $"Condition=\"{EscapeXmlAttribute(string.Join(" And ", conditions))}\""
             : "";
     }
 
     public string OutputPath { get; }
     public string PackageId { get; }
     public PemData[] Pems { get; }
+    public string? CustomCondition { get; }
     public string TargetCondition { get; }
     public string? PropsFile { get; }
     public string? TargetsFile { get; }
@@ -76,6 +70,7 @@ internal class ConsumerParameters
     public string PackageAssemblyName { get; }
     public string PackageTaskName { get; }
     public NuSealOptions Options { get; }
+
 
     internal static string NormalizeBanner(string? banner)
     {
@@ -99,5 +94,77 @@ internal class ConsumerParameters
             .Replace("&", "&amp;")
             .Replace("<", "&lt;")
             .Replace(">", "&gt;");
+    }
+
+    internal static string EscapeXmlAttribute(string value)
+    {
+        return value
+            .Replace("&", "&amp;")
+            .Replace("<", "&lt;")
+            .Replace("\"", "&quot;");
+    }
+
+    internal static string? ParseCondition(string? condition)
+    {
+        if (string.IsNullOrWhiteSpace(condition))
+            return null;
+
+        var parsedCondition = condition!.Replace("##", "@").Replace("#", "$");
+
+        return parsedCondition.Length >= 2 && parsedCondition[0] == '"' && parsedCondition[parsedCondition.Length - 1] == '"'
+            ? parsedCondition.Substring(1, parsedCondition.Length - 2)
+            : parsedCondition;
+    }
+
+    // The rule of NuGet for package IDs. NuGet refuses anything else when the package is created;
+    // we refuse it earlier, since the ID is written to the generated assets too.
+    internal const int PackageIdMaxLength = 100;
+
+    internal static bool IsValidPackageId(string packageId)
+        => packageId.Length <= PackageIdMaxLength
+        && Regex.IsMatch(packageId, @"^\w+([.-]\w+)*\z", RegexOptions.CultureInvariant);
+
+    internal static bool IsValidOption<TEnum>(string? value) where TEnum : struct, Enum
+        => string.IsNullOrWhiteSpace(value)
+        || Enum.GetNames(typeof(TEnum)).Contains(value, StringComparer.OrdinalIgnoreCase);
+
+    // The product names and the allowed licenses are written to the generated assets as they are.
+    // The assets are imported into the projects of all end users, and a value that breaks them (the XML, or the MSBuild expressions)
+    // breaks their builds. So, the characters that can't be written safely are refused while the assets are generated.
+    //
+    // - Product name: It's the value of an XML attribute and of MSBuild item metadata, and the name of the license file.
+    // - Allowed license: It's a string literal (in single quotes) of the MSBuild condition of the validation target.
+    internal const string ProductNameInvalidCharacters = "&<>\"$@%\\/:*?|";
+    internal const string AllowedLicenseInvalidCharacters = "&<>\"'$@%";
+
+    internal static char? GetInvalidProductNameCharacter(string productName)
+        => GetInvalidCharacter(productName, ProductNameInvalidCharacters, refuseControlCharacters: true);
+
+    internal static char? GetInvalidAllowedLicenseCharacter(string allowedLicense)
+        => GetInvalidCharacter(allowedLicense, AllowedLicenseInvalidCharacters, refuseControlCharacters: true);
+
+    internal static char? GetInvalidConditionCharacter(string? condition)
+    {
+        foreach (var character in ParseCondition(condition) ?? "")
+        {
+            if (char.IsControl(character) && character != '\t' && character != '\r' && character != '\n')
+                return character;
+        }
+
+        return null;
+    }
+
+    private static char? GetInvalidCharacter(string? value, string invalidCharacters, bool refuseControlCharacters)
+    {
+        if (value is null)
+            return null;
+
+        foreach (var character in value)
+        {
+            if (invalidCharacters.IndexOf(character) >= 0 || (refuseControlCharacters && char.IsControl(character)))
+                return character;
+        }
+
+        return null;
     }
 }

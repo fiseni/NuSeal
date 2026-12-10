@@ -282,6 +282,184 @@ public sealed class ConsumerParametersTests
             bannerOnInvalidLicense: banner);
 
     [Fact]
+    public void GetInvalidProductNameCharacter_ReturnsTheCharacter_GivenAnyInvalidCharacter()
+    {
+        foreach (var character in ConsumerParameters.ProductNameInvalidCharacters + "\0\t\r\n\u001F\u007F")
+        {
+            ConsumerParameters.GetInvalidProductNameCharacter($"Acme{character}Toolkit").Should().Be(character);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Product")]
+    [InlineData("Acme.Toolkit")]
+    [InlineData("Acme Toolkit+Pro (2)")]
+    [InlineData("O'Reilly Toolkit #1")]
+    [InlineData("Ürün_2-β")]
+    public void GetInvalidProductNameCharacter_ReturnsNull_GivenValidProductName(string productName)
+    {
+        ConsumerParameters.GetInvalidProductNameCharacter(productName).Should().BeNull();
+    }
+
+    [Fact]
+    public void GetInvalidProductNameCharacter_ReturnsTheFirstInvalidCharacter()
+    {
+        ConsumerParameters.GetInvalidProductNameCharacter("Acme<Toolkit&Pro").Should().Be('<');
+    }
+
+    [Fact]
+    public void GetInvalidAllowedLicenseCharacter_ReturnsTheCharacter_GivenAnyInvalidCharacter()
+    {
+        foreach (var character in ConsumerParameters.AllowedLicenseInvalidCharacters + "\0\t\r\n")
+        {
+            ConsumerParameters.GetInvalidAllowedLicenseCharacter($"MIT{character}").Should().Be(character);
+        }
+    }
+
+    [Theory]
+    [InlineData("MIT")]
+    [InlineData("AGPL-3.0")]
+    [InlineData("GPL-2.0+")]
+    [InlineData("Apache-2.0 WITH LLVM-exception")]
+    [InlineData("(MIT OR Apache-2.0)")]
+    [InlineData("Community/Free: v2")]
+    public void GetInvalidAllowedLicenseCharacter_ReturnsNull_GivenValidLicense(string allowedLicense)
+    {
+        ConsumerParameters.GetInvalidAllowedLicenseCharacter(allowedLicense).Should().BeNull();
+    }
+
+    // Nothing that may be part of an MSBuild condition is refused; the characters that are special in XML are escaped.
+    // The condition may span several lines, and the double quotes that wrap it are not part of it.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("'#(OutputType)' == 'Exe'")]
+    [InlineData("\"'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'\"")]
+    [InlineData("'#(Version)' > '5' And ##(Compile->Count()) > 0")]
+    [InlineData("'#(Version)' < '5'")]
+    [InlineData("'#(Company)' == 'R&D'")]
+    [InlineData("#(OutputType.Contains(\"x\"))")]
+    [InlineData("\r\n  '#(OutputType)' == 'Exe'\r\n\tOr '#(OutputType)' == 'WinExe'\r\n")]
+    public void GetInvalidConditionCharacter_ReturnsNull_GivenConditionWithoutControlCharacters(string? condition)
+    {
+        ConsumerParameters.GetInvalidConditionCharacter(condition).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("'#(A)' == 'x\u0001'", '\u0001')]
+    [InlineData("'#(A)'\0 == 'x'", '\0')]
+    [InlineData("'#(A)' == 'x'\u001B", '\u001B')]
+    [InlineData("'#(A)'\v== 'x'", '\v')]
+    public void GetInvalidConditionCharacter_ReturnsTheCharacter_GivenControlCharacter(string condition, char expected)
+    {
+        ConsumerParameters.GetInvalidConditionCharacter(condition).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("'$(A)' == 'x'", "'$(A)' == 'x'")]
+    [InlineData("'$(A)' > '5'", "'$(A)' > '5'")]
+    [InlineData("'$(A)' < '5'", "'$(A)' &lt; '5'")]
+    [InlineData("'$(A)' == 'R&D'", "'$(A)' == 'R&amp;D'")]
+    [InlineData("$(A.Contains(\"x\"))", "$(A.Contains(&quot;x&quot;))")]
+    [InlineData("'$(A)' == '&lt;'", "'$(A)' == '&amp;lt;'")]
+    public void EscapeXmlAttribute_EscapesTheCharactersThatAreSpecialInAnAttribute(string value, string expected)
+    {
+        ConsumerParameters.EscapeXmlAttribute(value).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(null, "Direct", null, "")]
+    [InlineData("  ", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
+    [InlineData("'#(Version)' < '5' And '#(Company)' != 'R&D'", "Direct", "'$(Version)' < '5' And '$(Company)' != 'R&D'", "Condition=\"'$(Version)' &lt; '5' And '$(Company)' != 'R&amp;D'\"")]
+    [InlineData("\"#(A.Contains(\"x\"))\"", "Transitive", "$(A.Contains(\"x\"))", "Condition=\"$(A.Contains(&quot;x&quot;))\"")]
+    public void Constructor_SetsCustomConditionAsDefined_AndEscapesItInTargetCondition(string? condition, string validationScope, string? expectedCustomCondition, string expectedTargetCondition)
+    {
+        var parameters = new ConsumerParameters(
+            outputPath: "output",
+            packageId: "PackageId",
+            pems: [new PemData("Product", "pem")],
+            condition: condition,
+            propsFile: null,
+            targetsFile: null,
+            validationMode: null,
+            validationScope: validationScope,
+            bannerOnInvalidLicense: null);
+
+        parameters.CustomCondition.Should().Be(expectedCustomCondition);
+        parameters.TargetCondition.Should().Be(expectedTargetCondition);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("  ", null)]
+    [InlineData("'#(A)' == 'x'", "'$(A)' == 'x'")]
+    [InlineData("\"'#(A)' == 'x'\"", "'$(A)' == 'x'")]
+    [InlineData("'##(Items)' != ''", "'@(Items)' != ''")]
+    [InlineData("\"", "\"")]
+    public void ParseCondition_ReturnsTheConditionAsWrittenToTheTargets(string? condition, string? expected)
+    {
+        ConsumerParameters.ParseCondition(condition).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("Prefix.PackageId")]
+    [InlineData("Prefix.Package-Id_2")]
+    [InlineData("_Package")]
+    [InlineData("Ürün.Paket")]
+    [InlineData("A123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789")]
+    public void IsValidPackageId_ReturnsTrue_GivenValidPackageId(string packageId)
+    {
+        ConsumerParameters.IsValidPackageId(packageId).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("R&D")]
+    [InlineData("Prefix..PackageId")]
+    [InlineData("Prefix.-PackageId")]
+    [InlineData(".PackageId")]
+    [InlineData("PackageId.")]
+    [InlineData("Package Id")]
+    [InlineData("Package<Id>")]
+    [InlineData("PackageId\n")]
+    [InlineData("A12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901")]
+    public void IsValidPackageId_ReturnsFalse_GivenPackageIdThatIsNotValid(string packageId)
+    {
+        ConsumerParameters.IsValidPackageId(packageId).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    [InlineData("warning")]
+    [InlineData("WARNING")]
+    public void IsValidOption_ReturnsTrue_GivenNoValueOrTheNameOfAValue(string? value)
+    {
+        ConsumerParameters.IsValidOption<NuSealValidationMode>(value).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Warn")]
+    [InlineData(" Warning")]
+    [InlineData("Warning ")]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("Error,Warning")]
+    [InlineData("Transitive")]
+    public void IsValidOption_ReturnsFalse_GivenAnythingElse(string value)
+    {
+        ConsumerParameters.IsValidOption<NuSealValidationMode>(value).Should().BeFalse();
+    }
+
+    [Fact]
     public void Constructor_SetsPropertiesCorrectly()
     {
         var outputPath = "path/to/output";

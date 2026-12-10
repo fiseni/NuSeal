@@ -122,6 +122,8 @@ It's a common practice that authors provide licenses for a single package or a b
 
 NuSeal will try to find and validate the license against all specified products. At least one valid license is required to pass the validation.
 
+The product name is written to the assets of your package, and it's the name of the license file. It must not contain control characters, nor any of the following characters: `& < > " $ @ % \ / : * ? |`
+
 ## For End Users
 
 End users of your protected NuGet package need to:
@@ -203,13 +205,23 @@ The authors may alter this behavior and specify their custom condition as follow
 
 ```xml
 <PropertyGroup>
-  <NuSealCondition>"'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'"</NuSealCondition>
+  <NuSealCondition>'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'</NuSealCondition>
 </PropertyGroup>
 ```
 
 Note that `#()` is used instead of `$()`. Since we need to preserve the original condition as literal, and avoid variable evaluation; the `$` and `@` characters should not be used. Use the `#` character instead, and we'll do the replacement during asset generation.
 - Use `##` for `@`
 - Use `#` for `$`
+
+The condition may contain anything that is valid in an MSBuild condition. In your project file, write the characters `<` and `&` as `&lt;` and `&amp;`, as in any XML file.
+
+The condition is checked while your package is built and packed. MSBuild evaluates it in your project, and if it's not valid, the build fails with the error of MSBuild that states the reason, followed by `NUSEAL011`. Note that it's evaluated in your project, not in the project of an end user. A condition that depends on properties defined only by the end users may fail the check (e.g. a numeric comparison of a property that is empty in your project). In that case, turn the check off as follows.
+
+```xml
+<PropertyGroup>
+  <NuSealConditionCheck>disable</NuSealConditionCheck>
+</PropertyGroup>
+```
 
 ### 4. Output Path
 
@@ -239,6 +251,8 @@ If the author is already packing assets to their NuGet package, they can provide
     <NuSealIncludeTargetsFile>build\YourPackageId.targets</NuSealIncludeTargetsFile>
 </PropertyGroup>
 ```
+
+The files must exist, and they must be valid MSBuild files (XML files with the `Project` root element).
 
 ### 6. Disable packing assets
 
@@ -272,6 +286,8 @@ Some packages are dual-licensed; e.g. they're free under an open-source license,
 </ItemGroup>
 ```
 
+The names are separated with semicolons, and the whitespace around them is ignored.
+
 End users that use the package under one of these licenses declare it in their project, and the validation is skipped. The name of the property is the product name followed by `License`.
 
 ```xml
@@ -281,6 +297,8 @@ End users that use the package under one of these licenses declare it in their p
 ```
 
 MSBuild property names may contain only letters, digits, underscores and hyphens. Any other character in the product name is replaced with an underscore; e.g. for `Your.Product` the property is `Your_ProductLicense`.
+
+The names of the allowed licenses must not contain control characters, nor any of the following characters: `& < > " ' $ @ %`
 
 ### 8. Banner on invalid license
 
@@ -305,6 +323,8 @@ Every error, warning and message emitted by NuSeal has a code, so they can be id
 
 While building and packing the protected package (for package authors):
 
+Everything you define is validated, and the problems are reported together. Nothing is packed unless everything is valid.
+
 | Code | Severity | Description |
 |---|---|---|
 | NUSEAL001 | Warning | The `NuSeal` package reference is not marked with `PrivateAssets="all"`. |
@@ -315,6 +335,14 @@ While building and packing the protected package (for package authors):
 | NUSEAL006 | Error | A `NuSealPem` item has no `ProductName` metadata. |
 | NUSEAL007 | Error | The PEM file contains something other than an RSA public key (e.g. the private key). |
 | NUSEAL008 | Error | The assets could not be generated due to an unexpected failure. |
+| NUSEAL009 | Error | A product name contains a character that is not allowed. |
+| NUSEAL010 | Error | An allowed license contains a character that is not allowed. |
+| NUSEAL011 | Error | The validation condition is not valid. It follows the error of MSBuild that states the reason. |
+| NUSEAL012 | Error | The `PackageId` is not a valid package ID. |
+| NUSEAL013 | Error | The value of `NuSealValidationMode` is not valid. The message states the available values. |
+| NUSEAL014 | Error | The value of `NuSealValidationScope` is not valid. The message states the available values. |
+| NUSEAL015 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` doesn't exist. |
+| NUSEAL016 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` is not a valid MSBuild file. |
 
 While building a project that consumes the protected package (for end users):
 

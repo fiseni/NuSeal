@@ -1,5 +1,11 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
+  <!--
+    The check of the condition defined in NuSealCondition (see the check in the target below).
+    The file contains an empty target with the condition, and it's imported only into the instance of the project created for the check.
+  -->
+  <Import Project="$(_NuSealConditionCheckFile)" Condition="'$(_NuSealConditionCheckFile)' != ''" />
+
   <Target Name="NuSealPrepareAssetsForConsumer"
           BeforeTargets="Build;_GetPackageFiles">
 
@@ -11,6 +17,11 @@
 
     <PropertyGroup>
       <NuSealOutputPath Condition="!Exists('$(NuSealOutputPath)')">$(OutputPath)</NuSealOutputPath>
+
+      <!-- The condition is checked once per project. The inner builds of a multi-targeted project are skipped, the outer build does it. -->
+      <_NuSealConditionCheckEnabled>true</_NuSealConditionCheckEnabled>
+      <_NuSealConditionCheckEnabled Condition="'$(NuSealConditionCheck)' == 'disable'">false</_NuSealConditionCheckEnabled>
+      <_NuSealConditionCheckEnabled Condition="'$(TargetFrameworks)' != '' And '$(TargetFramework)' != ''">false</_NuSealConditionCheckEnabled>
     </PropertyGroup>
 
     <NuSeal.GenerateConsumerAssetsTask
@@ -22,9 +33,47 @@
         ConsumerTargetsFile="$(NuSealIncludeTargetsFile)"
         ValidationMode ="$(NuSealValidationMode)"
         ValidationScope ="$(NuSealValidationScope)"
-        BannerOnInvalidLicense="$(NuSealBannerOnInvalidLicense)">
+        BannerOnInvalidLicense="$(NuSealBannerOnInvalidLicense)"
+        CheckCondition="$(_NuSealConditionCheckEnabled)">
       <Output TaskParameter="NuSealPackageAssembly" PropertyName="NuSealPackageAssembly" />
+      <Output TaskParameter="NuSealConditionCheckFile" PropertyName="_NuSealConditionCheckFile" />
     </NuSeal.GenerateConsumerAssetsTask>
+
+    <!--
+      Checks the condition defined in NuSealCondition; a condition that is not valid would otherwise fail only the builds of the end users.
+      MSBuild is the one that knows what a valid condition is, so we let it evaluate the condition. The task has written a file with an empty target
+      that has the condition. The project is built once more for that target only, with the file imported (see the import above).
+      It's this project that is built, so the condition is evaluated with the values the properties really have.
+      The outer build of a multi-targeted project has no target framework, one of them is used.
+    -->
+    <ItemGroup Condition="'$(_NuSealConditionCheckFile)' != '' And '$(TargetFramework)' == ''">
+      <_NuSealConditionCheckTargetFramework Include="$(TargetFrameworks)" />
+    </ItemGroup>
+
+    <PropertyGroup Condition="'$(_NuSealConditionCheckFile)' != ''">
+      <_NuSealConditionCheckTargetFramework>%(_NuSealConditionCheckTargetFramework.Identity)</_NuSealConditionCheckTargetFramework>
+      <_NuSealConditionCheckProperties>_NuSealConditionCheckFile=$([MSBuild]::Escape('$(_NuSealConditionCheckFile)'))</_NuSealConditionCheckProperties>
+      <_NuSealConditionCheckProperties Condition="'$(_NuSealConditionCheckTargetFramework)' != ''">$(_NuSealConditionCheckProperties);TargetFramework=$(_NuSealConditionCheckTargetFramework)</_NuSealConditionCheckProperties>
+    </PropertyGroup>
+
+    <MSBuild
+        Projects="$(MSBuildProjectFullPath)"
+        Targets="_NuSealConditionCheckTarget"
+        Properties="$(_NuSealConditionCheckProperties)"
+        Condition="'$(_NuSealConditionCheckFile)' != ''"
+        ContinueOnError="true" />
+
+    <PropertyGroup Condition="'$(_NuSealConditionCheckFile)' != ''">
+      <_NuSealConditionCheckFailed Condition="'$(MSBuildLastTaskResult)' == 'false'">true</_NuSealConditionCheckFailed>
+    </PropertyGroup>
+
+    <Delete Files="$(_NuSealConditionCheckFile)" Condition="'$(_NuSealConditionCheckFile)' != ''" ContinueOnError="true" />
+
+    <Error
+        Code="NUSEAL011"
+        Condition="'$(_NuSealConditionCheckFailed)' == 'true'"
+        Text="The condition defined in `NuSealCondition` is not valid, or it can't be evaluated in this project; see the preceding error. The condition is checked by evaluating it in this project. If it can be evaluated only in the projects of your end users, set the `NuSealConditionCheck` property to `disable`."
+        />
 
     <ItemGroup Condition="'$(NuSealPackAssets)' != 'disable'">
       <None Include="$(NuSealOutputPath)\$(PackageId).props" Pack="true" PackagePath="build\$(PackageId).props" Visible="false"/>
