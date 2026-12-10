@@ -238,7 +238,7 @@ public sealed class AssetsTests : IDisposable
     public void RemoveProjectTags_GivenValidContent()
     {
         var input = """
-            <Project Sdk=""Microsoft.NET.Sdk"">
+            <Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup>
                     <TestProperty>TestValue</TestProperty>
                 </PropertyGroup>
@@ -337,7 +337,7 @@ public sealed class AssetsTests : IDisposable
     public void RemoveProjectTags_ThrowsArgumentException_GivenNoEndTag()
     {
         var input = """
-            <Project Sdk=""Microsoft.NET.Sdk"">
+            <Project Sdk="Microsoft.NET.Sdk">
                 <PropertyGroup>
                     <TestProperty>TestValue</TestProperty>
                 </PropertyGroup>
@@ -355,7 +355,7 @@ public sealed class AssetsTests : IDisposable
     public void RemoveProjectTags_ThrowsArgumentException_GivenNoClosingTags()
     {
         var input = """
-            <Project Sdk=""Microsoft.NET.Sdk""
+            <Project Sdk="Microsoft.NET.Sdk"
                 <PropertyGroup
             """;
 
@@ -383,6 +383,123 @@ public sealed class AssetsTests : IDisposable
         };
 
         action.Should().Throw<ArgumentException>();
+    }
+
+    [Theory]
+    [InlineData("<Project />")]
+    [InlineData("<Project></Project>")]
+    [InlineData("<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><A>1</A></PropertyGroup></Project>")]
+    [InlineData("<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<!-- comment -->\r\n<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\">\r\n</Project>\r\n")]
+    public void GetProjectFileError_ReturnsNull_GivenValidMSBuildFile(string content)
+    {
+        Assets.GetProjectFileError(content).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("this is not xml")]
+    [InlineData("<Project>")]
+    [InlineData("<Project><PropertyGroup></Project>")]
+    [InlineData("<Project></Project><Project></Project>")]
+    [InlineData("<Project><A>R&D</A></Project>")]
+    [InlineData("<Project A=\"1 < 2\" />")]
+    [InlineData("<!DOCTYPE Project [<!ENTITY a \"b\">]><Project>&a;</Project>")]
+    public void GetProjectFileError_ReturnsTheReason_GivenContentThatIsNotWellFormedXml(string content)
+    {
+        Assets.GetProjectFileError(content).Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Theory]
+    [InlineData("<Root />")]
+    [InlineData("<project />")]
+    [InlineData("<Target Name=\"A\" />")]
+    public void GetProjectFileError_ReturnsTheReason_GivenRootElementThatIsNotProject(string content)
+    {
+        Assets.GetProjectFileError(content).Should().Be("The root element must be `Project`.");
+    }
+
+    [Fact]
+    public void EnsureValid_Throws_GivenContentThatIsNotValid()
+    {
+        var action = () => Assets.EnsureValid("<Project><PropertyGroup></Project>", "Package.props");
+
+        action.Should().Throw<InvalidOperationException>().WithMessage("The generated file 'Package.props' is not a valid MSBuild file. *");
+    }
+
+    [Fact]
+    public void EnsureValid_DoesNotThrow_GivenValidContent()
+    {
+        var action = () => Assets.EnsureValid("<Project><PropertyGroup /></Project>", "Package.props");
+
+        action.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData("<Project />")]
+    [InlineData("<Project Sdk=\"Microsoft.NET.Sdk\" />")]
+    [InlineData("<?xml version=\"1.0\"?>\n<Project/>\n")]
+    public void RemoveProjectTags_ReturnsEmpty_GivenSelfClosingProjectTag(string content)
+    {
+        Assets.RemoveProjectTags(content, "filename").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("<PropertyGroup><A>R&amp;D &lt; 5</A></PropertyGroup>")]
+    [InlineData("<PropertyGroup><A><![CDATA[a < b && c]]></A></PropertyGroup>")]
+    [InlineData("<!-- a comment with <tags> & more -->")]
+    [InlineData("<Target Name=\"T\" Condition=\"'$(A)' &lt; '5' And '$(B)' == &quot;x&quot;\" />")]
+    [InlineData("<ItemGroup><A Include=\"x\" /><B Include=\"y\"></B></ItemGroup>")]
+    [InlineData("<Target Name=\"T\"><Message Text=\"line1&#xA;line2\" /></Target>")]
+    [InlineData("<PropertyGroup>\n    <A>\n      several\n      lines\n    </A>\n  </PropertyGroup>")]
+    public void RemoveProjectTags_PreservesTheContent(string content)
+    {
+        var result = Assets.RemoveProjectTags($"<Project>{content}</Project>", "filename");
+
+        result.Should().Be(content);
+    }
+
+    [Theory]
+    [InlineData("\r\n")]
+    [InlineData("\n")]
+    public void RemoveProjectTags_PreservesTheLineEndings(string lineEnding)
+    {
+        var input = "<?xml version=\"1.0\"?>\n<Project>\n  <PropertyGroup>\n    <!--\n      comment\n    -->\n    <A>1</A>\n  </PropertyGroup>\n</Project>\n".Replace("\n", lineEnding);
+        var expected = "\n  <PropertyGroup>\n    <!--\n      comment\n    -->\n    <A>1</A>\n  </PropertyGroup>\n".Replace("\n", lineEnding);
+
+        var result = Assets.RemoveProjectTags(input, "filename");
+
+        result.Should().Be(expected);
+    }
+
+    // The content is taken as text. What the author wrote is not reformatted in any way.
+    [Theory]
+    [InlineData("\n  <Target Name='T'\n          AfterTargets=\"Build\"\n          Condition='\"a\" == \"a\"'>\n  </Target>\n")]
+    [InlineData("\n  <PropertyGroup>\n\t<A   >1</A >\n    <B></B>\n    <C/>\n  </PropertyGroup>\n")]
+    [InlineData("\n  <ItemGroup>\n    <A Include = \"x\"   Visible='false'/>\n  </ItemGroup>\n\n\n")]
+    [InlineData("\n  <PropertyGroup>\n    <A>a > b &#38; c &#x3C; d</A>\n  </PropertyGroup>\n")]
+    public void RemoveProjectTags_PreservesTheFormatting(string content)
+    {
+        var result = Assets.RemoveProjectTags($"<Project>{content}</Project>", "filename");
+
+        result.Should().Be(content);
+    }
+
+    [Theory]
+    [InlineData("<Project xmlns=\"urn:other\" />")]
+    [InlineData("<x:Project xmlns:x=\"urn:other\" />")]
+    public void GetProjectFileError_ReturnsTheReason_GivenProjectInOtherNamespace(string content)
+    {
+        Assets.GetProjectFileError(content).Should().Be("The namespace of the `Project` element must be 'http://schemas.microsoft.com/developer/msbuild/2003', or it must be omitted.");
+    }
+
+    // MSBuild doesn't load a project that has a prefix, even if the namespace is the right one.
+    [Fact]
+    public void GetProjectFileError_ReturnsTheReason_GivenProjectWithNamespacePrefix()
+    {
+        var content = "<msb:Project xmlns:msb=\"http://schemas.microsoft.com/developer/msbuild/2003\" />";
+
+        Assets.GetProjectFileError(content).Should().Be("The `Project` element must not have a namespace prefix.");
     }
 
     [Fact]
