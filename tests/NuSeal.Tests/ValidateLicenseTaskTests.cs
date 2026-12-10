@@ -9,6 +9,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
     private readonly TestBuildEngine _buildEngine;
     private readonly string _tempDir;
     private readonly string _targetAssemblyPath;
+    private readonly List<string> _environmentVariables = [];
 
     public ValidateLicenseTaskTests()
     {
@@ -829,7 +830,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var (code, message) = GetSingleDiagnostic(validationMode);
         result.Should().Be(validationMode == "Warning");
         code.Should().Be(NuSealCodes.LicenseNotFound);
-        message.Should().EndWith($"or in any of its parent directories.{Environment.NewLine}Get a license at https://example.com\nThank you!");
+        message.Should().EndWith($"to the content of the license.{Environment.NewLine}Get a license at https://example.com\nThank you!");
     }
 
     [Theory]
@@ -965,7 +966,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var (code, message) = GetSingleDiagnostic("Error");
         result.Should().BeFalse();
         code.Should().Be(NuSealCodes.LicenseNotFound);
-        message.Should().EndWith("or in any of its parent directories.");
+        message.Should().EndWith("to the content of the license.");
     }
 
     // The banner is the value of a multi-line property in the generated assets; it's surrounded by line breaks and the indentation of the closing tag.
@@ -987,7 +988,7 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         task.Execute();
 
         var (_, message) = GetSingleDiagnostic("Error");
-        message.Should().EndWith($"parent directories.{Environment.NewLine}+-----+\n| Buy |\n+-----+\n\nhttps://example.com");
+        message.Should().EndWith($"to the content of the license.{Environment.NewLine}+-----+\n| Buy |\n+-----+\n\nhttps://example.com");
     }
 
     // The banner is a literal text, it's never used as a format string.
@@ -1012,7 +1013,305 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         var (code, message) = GetSingleDiagnostic("Error");
         result.Should().BeFalse();
         code.Should().Be(NuSealCodes.LicenseNotFound);
-        message.Should().EndWith($"parent directories.{Environment.NewLine}{banner}");
+        message.Should().EndWith($"to the content of the license.{Environment.NewLine}{banner}");
+    }
+
+    // The end users may provide the content of the license in an environment variable, instead of a license file (e.g. in CI environments).
+    // The name of the variable is the product name followed by "License".
+    [Fact]
+    public void ReturnsTrue_GivenValidLicenseInEnvironmentVariable()
+    {
+        var productName = CreateProductWithLicenseVariable(x => CreateValidLicenseContent(x));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ReturnsTrue_GivenValidLicenseInEnvironmentVariable_GivenProductNameNotValidAsVariableName()
+    {
+        var productName = $"Acme.Toolkit {Guid.NewGuid():N}";
+        SetEnvironmentVariable(productName.Replace('.', '_').Replace(' ', '_') + "License", CreateValidLicenseContent(productName));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    // A valid license in any of the locations is sufficient.
+    [Fact]
+    public void ReturnsTrue_GivenValidLicenseInEnvironmentVariable_AndInvalidLicenseFile()
+    {
+        var productName = CreateProductWithLicenseVariable(x => CreateValidLicenseContent(x));
+        File.WriteAllText(Path.Combine(_tempDir, $"{productName}.lic"), "not-a-license");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ReturnsTrue_GivenInvalidLicenseInEnvironmentVariable_AndValidLicenseFile()
+    {
+        var productName = CreateProductWithLicenseVariable(_ => "not-a-license");
+        CreateValidLicense(productName);
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ReturnsTrue_GivenValidLicenseInEnvironmentVariableOfAnyProduct()
+    {
+        var productName = CreateProductWithLicenseVariable(x => CreateValidLicenseContent(x));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("TestProduct", productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeTrue();
+        _buildEngine.Messages.Should().BeEmpty();
+        _buildEngine.Warnings.Should().BeEmpty();
+        _buildEngine.Errors.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    public void ReportsLicenseNotFound_WithTheExpectedVariableNames_GivenNoLicense(string validationMode)
+    {
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems("ProductA", "Product.B"),
+            ValidationMode = validationMode,
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic(validationMode);
+        result.Should().Be(validationMode == "Warning");
+        code.Should().Be(NuSealCodes.LicenseNotFound);
+        message.Should().Be(
+            "No license found for the NuGet package 'TestPackageId'. " +
+            "Place the license file 'ProductA.lic' or 'Product.B.lic' in the project directory, or in any of its parent directories. " +
+            "Alternatively, set the environment variable 'ProductALicense' or 'Product_BLicense' to the content of the license.");
+    }
+
+    // A variable that is defined but empty is the same as no variable; e.g. a secret that is not available to the CI workflow.
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ReportsLicenseNotFound_GivenEnvironmentVariableWithoutContent(string value)
+    {
+        var productName = CreateProductWithLicenseVariable(_ => value);
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        result.Should().BeFalse();
+        GetSingleDiagnostic("Error").Code.Should().Be(NuSealCodes.LicenseNotFound);
+    }
+
+    [Theory]
+    [InlineData("Error")]
+    [InlineData("Warning")]
+    public void ReportsLicenseNotValid_WithTheEnvironmentVariable_GivenVariableThatIsNotALicense(string validationMode)
+    {
+        var productName = CreateProductWithLicenseVariable(_ => "not-a-license");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = validationMode,
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic(validationMode);
+        result.Should().Be(validationMode == "Warning");
+        code.Should().Be(NuSealCodes.LicenseNotValid);
+        message.Should().Be($"The license for the NuGet package 'TestPackageId' is not valid. Environment variable: '{productName}License'.");
+    }
+
+    [Fact]
+    public void ReportsLicenseExpired_WithTheEnvironmentVariable()
+    {
+        var productName = CreateProductWithLicenseVariable(x => CreateExpiredLicenseContent(x));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Error");
+        result.Should().BeFalse();
+        code.Should().Be(NuSealCodes.LicenseExpired);
+        message.Should().Be($"The license for the NuGet package 'TestPackageId' has expired. Please renew your license. Environment variable: '{productName}License'.");
+    }
+
+    [Fact]
+    public void ReportsLicenseExpiredWithinGracePeriod_WithTheEnvironmentVariable()
+    {
+        var productName = CreateProductWithLicenseVariable(x => License.Create(new LicenseParameters
+        {
+            ProductName = x,
+            PrivateKeyPem = _rsaPemPair.PrivateKey,
+            ExpirationDate = DateTime.UtcNow.AddDays(-1),
+            GracePeriodInDays = 7,
+        }));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Warning");
+        result.Should().BeTrue();
+        code.Should().Be(NuSealCodes.LicenseExpiredWithinGracePeriod);
+        message.Should().EndWith($"Please renew your license soon. Environment variable: '{productName}License'.");
+    }
+
+    // The license closest to a valid license is reported, wherever it's found.
+    [Fact]
+    public void ReportsTheEnvironmentVariable_GivenExpiredLicenseInEnvironmentVariable_AndFileThatIsNotALicense()
+    {
+        var productName = CreateProductWithLicenseVariable(x => CreateExpiredLicenseContent(x));
+        var licenseFile = Path.Combine(_tempDir, $"{productName}.lic");
+        File.WriteAllText(licenseFile, "not-a-license");
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Error");
+        result.Should().BeFalse();
+        code.Should().Be(NuSealCodes.LicenseExpired);
+        message.Should().Contain($"Environment variable: '{productName}License'").And.NotContain(licenseFile);
+    }
+
+    [Fact]
+    public void ReportsTheLicenseFile_GivenExpiredLicenseFile_AndEnvironmentVariableThatIsNotALicense()
+    {
+        var productName = CreateProductWithLicenseVariable(_ => "not-a-license");
+        var licenseFile = Path.Combine(_tempDir, $"{productName}.lic");
+        File.WriteAllText(licenseFile, CreateExpiredLicenseContent(productName));
+
+        var task = new ValidateLicenseTask
+        {
+            BuildEngine = _buildEngine,
+            TargetAssemblyPath = _targetAssemblyPath,
+            ProjectDirectory = _tempDir,
+            ProtectedPackageId = "TestPackageId",
+            Pems = GeneratePemTaskItems(productName),
+            ValidationMode = "Error",
+        };
+
+        var result = task.Execute();
+
+        var (code, message) = GetSingleDiagnostic("Error");
+        result.Should().BeFalse();
+        code.Should().Be(NuSealCodes.LicenseExpired);
+        message.Should().Contain($"License file: '{licenseFile}'").And.NotContain("Environment variable");
     }
 
     // We don't break the end users' builds for our own failures, not even if they treat warnings as errors.
@@ -1103,6 +1402,32 @@ public sealed class ValidateLicenseTaskTests : IDisposable
         File.WriteAllText(licenseFilePath, license);
     }
 
+    private string CreateValidLicenseContent(string productName)
+        => License.Create(new LicenseParameters { ProductName = productName, PrivateKeyPem = _rsaPemPair.PrivateKey });
+
+    private string CreateExpiredLicenseContent(string productName)
+        => License.Create(new LicenseParameters
+        {
+            ProductName = productName,
+            PrivateKeyPem = _rsaPemPair.PrivateKey,
+            ExpirationDate = DateTime.UtcNow.AddDays(-10),
+        });
+
+    // The environment variables are shared by all tests in the process, and the tests run in parallel.
+    // So, the tests that need a license variable use a product of their own.
+    private string CreateProductWithLicenseVariable(Func<string, string> createLicense)
+    {
+        var productName = $"Product{Guid.NewGuid():N}";
+        SetEnvironmentVariable($"{productName}License", createLicense(productName));
+        return productName;
+    }
+
+    private void SetEnvironmentVariable(string name, string value)
+    {
+        _environmentVariables.Add(name);
+        Environment.SetEnvironmentVariable(name, value);
+    }
+
     private void CreateLicense(LicenseParameters licenseParameters)
     {
         var license = License.Create(licenseParameters);
@@ -1122,6 +1447,11 @@ public sealed class ValidateLicenseTaskTests : IDisposable
 
     public void Dispose()
     {
+        foreach (var name in _environmentVariables)
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+
         try
         {
             Directory.Delete(_tempDir, true);

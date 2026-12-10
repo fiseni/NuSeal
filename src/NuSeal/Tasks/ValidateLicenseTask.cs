@@ -46,56 +46,57 @@ public partial class ValidateLicenseTask : Task
                 return new PemData(productName, publicKeyPem);
             }).ToArray();
 
-            // The license file that we report, if none of them is valid. That's the one that is closest to a valid license.
-            LicenseFile? bestLicenseFile = null;
+            // The license that we report, if none of them is valid. That's the one that is closest to a valid license.
+            LicenseSource? bestLicense = null;
             var bestValidationResult = LicenseValidationResult.Invalid;
 
             foreach (var pem in pems)
             {
-                foreach (var licenseFile in GetLicenseFiles(pem.ProductName))
+                foreach (var license in GetLicenses(pem))
                 {
-                    var validationResult = LicenseValidator.Validate(pem, licenseFile.Content);
+                    var validationResult = LicenseValidator.Validate(pem, license.Content);
                     if (validationResult == LicenseValidationResult.Valid)
                     {
                         return true;
                     }
 
-                    if (bestLicenseFile is null || validationResult < bestValidationResult)
+                    if (bestLicense is null || validationResult < bestValidationResult)
                     {
-                        bestLicenseFile = licenseFile;
+                        bestLicense = license;
                         bestValidationResult = validationResult;
                     }
                 }
             }
 
-            if (bestLicenseFile is null)
+            if (bestLicense is null)
             {
                 var licenseFileNames = string.Join(" or ", pems.Select(x => $"'{x.ProductName}.lic'").Distinct());
+                var licenseVariableNames = string.Join(" or ", pems.Select(x => $"'{x.LicenseVariableName}'").Distinct());
 
                 return Report(options, NuSealCodes.LicenseNotFound,
-                    "No license file found for the NuGet package '{0}'. Place the license file {1} in the project directory, or in any of its parent directories.",
-                    ProtectedPackageId, licenseFileNames);
+                    "No license found for the NuGet package '{0}'. Place the license file {1} in the project directory, or in any of its parent directories. Alternatively, set the environment variable {2} to the content of the license.",
+                    ProtectedPackageId, licenseFileNames, licenseVariableNames);
             }
 
             if (bestValidationResult == LicenseValidationResult.ExpiredWithinGracePeriod)
             {
                 // It's a warning regardless of the validation mode.
                 Log.LogCodedWarning(NuSealCodes.LicenseExpiredWithinGracePeriod,
-                    "The license for the NuGet package '{0}' has expired, but it is within the grace period. Please renew your license soon. License file: '{1}'.",
-                    ProtectedPackageId, bestLicenseFile.Path);
+                    "The license for the NuGet package '{0}' has expired, but it is within the grace period. Please renew your license soon. {1}.",
+                    ProtectedPackageId, bestLicense.Description);
                 return true;
             }
 
             if (bestValidationResult == LicenseValidationResult.ExpiredOutsideGracePeriod)
             {
                 return Report(options, NuSealCodes.LicenseExpired,
-                    "The license for the NuGet package '{0}' has expired. Please renew your license. License file: '{1}'.",
-                    ProtectedPackageId, bestLicenseFile.Path);
+                    "The license for the NuGet package '{0}' has expired. Please renew your license. {1}.",
+                    ProtectedPackageId, bestLicense.Description);
             }
 
             return Report(options, NuSealCodes.LicenseNotValid,
-                "The license for the NuGet package '{0}' is not valid. License file: '{1}'.",
-                ProtectedPackageId, bestLicenseFile.Path);
+                "The license for the NuGet package '{0}' is not valid. {1}.",
+                ProtectedPackageId, bestLicense.Description);
         }
         catch (Exception ex)
         {
@@ -128,19 +129,25 @@ public partial class ValidateLicenseTask : Task
         return false;
     }
 
-    // The output directory tree is searched first, then the project directory tree.
+    // The environment variable is checked first; no file is read if it contains a valid license.
+    // Then the output directory tree is searched, and then the project directory tree.
     // They usually overlap, but the output may be redirected outside of the project tree (e.g. `dotnet build -o <path>`).
-    private IEnumerable<LicenseFile> GetLicenseFiles(string productName)
+    private IEnumerable<LicenseSource> GetLicenses(PemData pem)
     {
-        if (FileUtils.TryGetLicense(TargetAssemblyPath, productName, out var outputTreeLicenseFile))
+        if (EnvironmentUtils.TryGetLicense(pem.LicenseVariableName, out var environmentLicense))
         {
-            yield return outputTreeLicenseFile;
+            yield return environmentLicense;
         }
 
-        if (FileUtils.TryGetLicenseFromDirectory(ProjectDirectory, productName, out var projectTreeLicenseFile)
-            && !string.Equals(projectTreeLicenseFile.Path, outputTreeLicenseFile?.Path, StringComparison.Ordinal))
+        if (FileUtils.TryGetLicense(TargetAssemblyPath, pem.ProductName, out var outputTreeLicense))
         {
-            yield return projectTreeLicenseFile;
+            yield return outputTreeLicense;
+        }
+
+        if (FileUtils.TryGetLicenseFromDirectory(ProjectDirectory, pem.ProductName, out var projectTreeLicense)
+            && !string.Equals(projectTreeLicense.Location, outputTreeLicense?.Location, StringComparison.Ordinal))
+        {
+            yield return projectTreeLicense;
         }
     }
 }

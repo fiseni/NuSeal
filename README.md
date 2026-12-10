@@ -21,6 +21,7 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
   - [2. Create Licenses for Users](#2-create-licenses-for-users)
   - [3. Protect Your NuGet Package](#3-protect-your-nuget-package)
 - [For End Users](#for-end-users)
+  - [License in an environment variable](#license-in-an-environment-variable)
 - [NuSeal Default Behavior](#nuseal-default-behavior)
 - [NuSeal Customization Options](#nuseal-customization-options)
   - [1. Validation Mode](#1-validation-mode)
@@ -40,6 +41,7 @@ NuSeal provides the infrastructure for creating and validating NuGet package lic
 - Authors install the `NuSeal` package in their NuGet package to protect it.
 - Authors add `NuSealPem` item providing the path to the public key PEM and the name of the product.
 - End users obtain a license file and place it in their project directory, or in any of its parent directories.
+- In CI environments, end users may provide the license in an environment variable named `YourProductNameLicense`.
 
 ## For Package Authors
 
@@ -141,6 +143,22 @@ End users of your protected NuGet package need to:
 The build output directory and its parent directories are searched as well.
 
 The license file should be named `YourProductName.lic`. <strong>Important:</strong> Avoid checking the license file into source control to prevent leaks.
+
+### License in an environment variable
+
+The license file is usually not available in CI environments, since it's not in source control. There, the end users may provide the license in an environment variable. The name of the variable is the product name followed by `License`, and its value is the content of the license file.
+
+```yaml
+# GitHub Actions; the content of the license file is stored as a repository secret.
+- name: Build
+  run: dotnet build
+  env:
+    YourProductNameLicense: ${{ secrets.YOUR_PRODUCT_NAME_LICENSE }}
+```
+
+The environment variable is checked first, then the license files are searched. A valid license in any of them is sufficient.
+
+Any character of the product name other than letters, digits, underscores and hyphens is replaced with an underscore; e.g. for `Your.Product` the variable is `Your_ProductLicense`. The name is case-sensitive on Linux and macOS.
 
 ## NuSeal Default Behavior
 
@@ -311,8 +329,8 @@ While building a project that consumes the protected package (for end users):
 
 | Code | Severity | Description |
 |---|---|---|
-| NUSEAL101 | Error or Warning* | No license file is found. The message states the expected file name. |
-| NUSEAL102 | Error or Warning* | A license file is found, but it's not valid (e.g. it's signed with another key, it's issued for another product, it's not valid yet, or the file is not a license at all). The message states the path of the file. |
+| NUSEAL101 | Error or Warning* | No license is found; neither a license file, nor the environment variable. The message states the expected names of both. |
+| NUSEAL102 | Error or Warning* | A license is found, but it's not valid (e.g. it's signed with another key, it's issued for another product, it's not valid yet, or it's not a license at all). The message states the path of the file, or the name of the environment variable. |
 | NUSEAL103 | Error or Warning* | The license has expired. |
 | NUSEAL104 | Warning | The license has expired, but it's within the grace period. |
 | NUSEAL105 | Message | The validation could not be performed due to an unexpected failure, and it was skipped. |
