@@ -16,7 +16,8 @@
         />
 
     <PropertyGroup>
-      <NuSealOutputPath Condition="!Exists('$(NuSealOutputPath)')">$(OutputPath)</NuSealOutputPath>
+      <!-- The directory may not exist yet, the task creates it. -->
+      <NuSealOutputPath Condition="'$(NuSealOutputPath)' == ''">$(OutputPath)</NuSealOutputPath>
 
       <!-- The condition is checked once per project. The inner builds of a multi-targeted project are skipped, the outer build does it. -->
       <_NuSealConditionCheckEnabled>true</_NuSealConditionCheckEnabled>

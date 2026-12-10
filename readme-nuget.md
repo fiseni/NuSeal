@@ -226,7 +226,7 @@ The condition is checked while your package is built and packed. MSBuild evaluat
 ### 4. Output Path
 
 By default, the assets `YourPackageId.props` and `YourPackageId.targets` are generated in the build output path; the value of `$(OutputPath)`.
-If the authors want to generate the assets in a different location, they can specify an output path as follows.
+If the authors want to generate the assets in a different location, they can specify an output path as follows. The directory is created if it doesn't exist.
 
 ```xml
 <PropertyGroup>
