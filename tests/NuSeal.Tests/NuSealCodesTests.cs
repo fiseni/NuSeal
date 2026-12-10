@@ -77,6 +77,17 @@ public sealed class NuSealCodesTests
         content.Should().Contain("<Import Project=\"$(_NuSealConditionCheckFile)\" Condition=\"'$(_NuSealConditionCheckFile)' != ''\" />");
     }
 
+    // The output path defined by the author is used even if the directory doesn't exist yet; the task creates it.
+    // The build output path is used only if the author has not defined one.
+    [Fact]
+    public void TargetsFile_UsesTheBuildOutputPath_OnlyIfNuSealOutputPathIsNotDefined()
+    {
+        var content = File.ReadAllText(Path.Combine(GetRepositoryRoot(), "src", "NuSeal", "build", "NuSeal.targets"));
+
+        content.Should().Contain("<NuSealOutputPath Condition=\"'$(NuSealOutputPath)' == ''\">$(OutputPath)</NuSealOutputPath>");
+        content.Should().NotContain("Exists(");
+    }
+
     [Theory]
     [InlineData("README.md")]
     [InlineData("readme-nuget.md")]
