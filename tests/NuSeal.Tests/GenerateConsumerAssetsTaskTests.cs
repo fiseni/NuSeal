@@ -1006,10 +1006,12 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
         File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.targets")).Should().Contain($"{targetsContent}{lineEnding}</Project>");
     }
 
+    // The whitespace around the product name is not part of it.
     [Theory]
     [InlineData(" ProductA")]
     [InlineData("ProductA ")]
-    public void ReturnsFalse_LogsError_GivenProductNameSurroundedByWhitespace(string productName)
+    [InlineData("\r\n    ProductA\r\n  ")]
+    public void GeneratesAssetsWithTrimmedProductName(string productName)
     {
         var task = new GenerateConsumerAssetsTask()
         {
@@ -1021,10 +1023,9 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
 
         var result = task.Execute();
 
-        result.Should().BeFalse();
-        var error = _buildEngine.Errors.Should().ContainSingle().Subject;
-        error.Code.Should().Be(NuSealCodes.ProductNameNotValid);
-        error.Message.Should().Be($"The product name '{productName}' defined in `NuSealPem` starts or ends with whitespace, which is not allowed.");
+        result.Should().BeTrue();
+        _buildEngine.Errors.Should().BeEmpty();
+        File.ReadAllText(Path.Combine(_testDirectory, "Prefix.PackageId1.props")).Should().Contain("ProductName=\"ProductA\"");
     }
 
     // The list of the allowed licenses may be formatted in several lines. The whitespace around the names is not part of them.
