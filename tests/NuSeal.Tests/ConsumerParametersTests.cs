@@ -182,20 +182,6 @@ public sealed class ConsumerParametersTests
             "Condition=\"('$(Configuration)' == 'Release') And '$(ProductLicense)' != 'AGPL-3.0' And '$(ProductLicense)' != 'MIT'\"");
     }
 
-    [Theory]
-    [InlineData("Product", "ProductLicense")]
-    [InlineData("Acme.Toolkit", "Acme_ToolkitLicense")]
-    [InlineData("Acme Toolkit+Pro", "Acme_Toolkit_ProLicense")]
-    [InlineData("Acme-Toolkit_2", "Acme-Toolkit_2License")]
-    [InlineData("3DToolkit", "_3DToolkitLicense")]
-    [InlineData("-Toolkit", "_-ToolkitLicense")]
-    public void GetLicensePropertyName_ReturnsValidMSBuildPropertyName(string productName, string expected)
-    {
-        var result = ConsumerParameters.GetLicensePropertyName(productName);
-
-        result.Should().Be(expected);
-    }
-
     [Fact]
     public void Constructor_AddsAllowedLicenseConditions_GivenProductNameNotValidAsPropertyName()
     {

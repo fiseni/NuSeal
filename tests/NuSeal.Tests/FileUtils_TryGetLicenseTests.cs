@@ -35,7 +35,7 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
 
         result.Should().BeTrue();
         licenseFile!.Content.Should().Be("license-content");
-        licenseFile.Path.Should().Be(licenseFilePath);
+        licenseFile.Location.Should().Be(licenseFilePath);
     }
 
     [Fact]

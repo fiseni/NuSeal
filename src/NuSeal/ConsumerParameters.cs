@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace NuSeal;
 
@@ -49,7 +48,7 @@ internal class ConsumerParameters
         }
 
         var licenseConditions = pems
-            .SelectMany(pem => pem.AllowedLicenses.Select(license => $"'$({GetLicensePropertyName(pem.ProductName)})' != '{license}'"))
+            .SelectMany(pem => pem.AllowedLicenses.Select(license => $"'$({pem.LicenseVariableName})' != '{license}'"))
             .ToArray();
 
         var conditions = new List<string>();
@@ -100,18 +99,5 @@ internal class ConsumerParameters
             .Replace("&", "&amp;")
             .Replace("<", "&lt;")
             .Replace(">", "&gt;");
-    }
-
-    // The name of the property the end users set to declare one of the allowed licenses.
-    // MSBuild property names may contain only letters, digits, underscores and hyphens, and can't start with a digit or a hyphen.
-    // Anything else (e.g. the dot in "Acme.Toolkit") is replaced with an underscore; otherwise the generated condition can't be evaluated.
-    internal static string GetLicensePropertyName(string productName)
-    {
-        var name = Regex.Replace(productName, "[^A-Za-z0-9_-]", "_");
-        if (name.Length > 0 && (char.IsDigit(name[0]) || name[0] == '-'))
-        {
-            name = $"_{name}";
-        }
-        return $"{name}License";
     }
 }
