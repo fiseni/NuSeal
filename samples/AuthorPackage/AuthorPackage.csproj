@@ -3,17 +3,18 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
     <PackageId>AuthorPackage</PackageId>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NuSeal" Version="0.7.0" PrivateAssets="all" />
+    <PackageReference Include="NuSeal" Version="0.8.0" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
-    <NuSealPem Include="public_key.pem" ProductName="YourProductName" />
+    <NuSealPem Include="public_key.pem" ProductName="YourProductName" AllowedLicenses="AGPL-3.0;MIT" />
+    <NuSealPem Include="public_key.pem" ProductName="YourBundleName" AllowedLicenses="AGPL-3.0;MIT" />
   </ItemGroup>
 
   <PropertyGroup>
