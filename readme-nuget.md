@@ -42,7 +42,7 @@ Package authors first need to create public/private key pairs. You can use the `
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="NuSeal.Generator" Version="0.7.0" />
+  <PackageReference Include="NuSeal.Generator" Version="0.8.0" />
 </ItemGroup>
 ```
 
@@ -99,7 +99,7 @@ To protect your NuGet package, add a reference to the `NuSeal` package. It's nee
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="NuSeal" Version="0.7.0" PrivateAssets="all" />
+  <PackageReference Include="NuSeal" Version="0.8.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
