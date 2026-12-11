@@ -332,7 +332,7 @@ public sealed class GenerateConsumerAssetsTaskTests : IDisposable
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <Target Name="NuSealValidateLicense_{packageToken}"
-                      AfterTargets="AfterBuild"
+                      BeforeTargets="BeforeBuild"
                       Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
 
                 <NuSeal.ValidateLicenseTask_{packageToken}

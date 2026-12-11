@@ -55,7 +55,7 @@ internal class Assets
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <Target Name="NuSealValidateLicense_{parameters.PackageToken}"
-                      AfterTargets="AfterBuild"
+                      BeforeTargets="BeforeBuild"
                       {parameters.TargetCondition}>
 
                 <NuSeal.{parameters.PackageTaskName}

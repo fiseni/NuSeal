@@ -171,7 +171,8 @@ The default behavior of NuSeal is as follows.
 - An assembly that contains the validation task is created for your package, and it's packed into the NuGet package under the `tools` folder.
 - The validation doesn't depend on the `NuSeal` package being available on the end user's machine. The end users may consume protected packages from different authors, built with different NuSeal versions. The names of the assembly and the task are unique for your package, so the packages never interfere with each other.
 - License validation is executed for direct consumers of the protected package.
-- If no license is found, the build fails with an error.
+- The license is validated at the start of the build, before anything is compiled.
+- If no license is found, the build fails with an error, and the output of the project is not produced.
 - The license is validated against the following criteria:
   - The license has valid lifetime
   - The license is signed with the private key corresponding to the specified public key in `NuSealPem`

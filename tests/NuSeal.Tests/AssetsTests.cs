@@ -60,7 +60,7 @@ public sealed class AssetsTests : IDisposable
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <Target Name="NuSealValidateLicense_{_packageToken}"
-                      AfterTargets="AfterBuild"
+                      BeforeTargets="BeforeBuild"
                       {expectedCondition}>
 
                 <NuSeal.ValidateLicenseTask_{_packageToken}
@@ -600,7 +600,7 @@ public sealed class AssetsTests : IDisposable
             <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
               <Target Name="NuSealValidateLicense_{_packageToken}"
-                      AfterTargets="AfterBuild"
+                      BeforeTargets="BeforeBuild"
                       >
 
                 <NuSeal.ValidateLicenseTask_{_packageToken}
