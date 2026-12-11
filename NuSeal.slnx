@@ -3,6 +3,10 @@
     <Project Path="samples/AuthorPackage/AuthorPackage.csproj" />
     <Project Path="samples/UserApp/UserApp.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NuSeal.IntegrationTests/NuSeal.IntegrationTests.csproj" />
+    <Project Path="tests/NuSeal.Tests/NuSeal.Tests.csproj" />
+  </Folder>
   <Folder Name="/_meta/">
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
@@ -27,5 +31,4 @@
   </Folder>
   <Project Path="src/NuSeal.Generator/NuSeal.Generator.csproj" />
   <Project Path="src/NuSeal/NuSeal.csproj" />
-  <Project Path="tests/NuSeal.Tests/NuSeal.Tests.csproj" />
 </Solution>
