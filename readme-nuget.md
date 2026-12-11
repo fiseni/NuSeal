@@ -269,9 +269,9 @@ Note that the generated assets load the validation task from the `tools` folder 
 ```xml
 <Target Name="PackNuSealAssets" AfterTargets="NuSealPrepareAssetsForConsumer">
   <ItemGroup>
-    <None Include="$(OutputPath)\$(PackageId).props" Pack="true" PackagePath="build\" Visible="false"/>
-    <None Include="$(OutputPath)\$(PackageId).targets" Pack="true" PackagePath="build\" Visible="false"/>
-    <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools\" Visible="false"/>
+    <None Include="$(OutputPath)\$(PackageId).props" Pack="true" PackagePath="build" Visible="false"/>
+    <None Include="$(OutputPath)\$(PackageId).targets" Pack="true" PackagePath="build" Visible="false"/>
+    <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools" Visible="false"/>
   </ItemGroup>
 </Target>
 ```

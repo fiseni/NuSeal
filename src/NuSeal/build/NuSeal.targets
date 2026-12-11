@@ -91,7 +91,7 @@
     <ItemGroup Condition="'$(NuSealPackAssets)' != 'disable'">
       <None Include="$(NuSealOutputPath)\$(PackageId).props" Pack="true" PackagePath="build\$(PackageId).props" Visible="false"/>
       <None Include="$(NuSealOutputPath)\$(PackageId).targets" Pack="true" PackagePath="build\$(PackageId).targets" Visible="false"/>
-      <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools\" Visible="false"/>
+      <None Include="$(NuSealPackageAssembly)" Pack="true" PackagePath="tools" Visible="false"/>
     </ItemGroup>
 
     <ItemGroup Condition="'$(NuSealPackAssets)' != 'disable' AND '$(NuSealValidationScope)' == 'Transitive'">

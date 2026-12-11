@@ -48,7 +48,24 @@ public sealed class TaskAssemblyTests
 
         var content = File.ReadAllText(targetsFile);
 
-        content.Should().Contain($"<None Include=\"$(NuSealPackageAssembly)\" Pack=\"true\" PackagePath=\"{NuSealMetadata.PackageToolsFolder}\\\"");
+        content.Should().Contain($"<None Include=\"$(NuSealPackageAssembly)\" Pack=\"true\" PackagePath=\"{NuSealMetadata.PackageToolsFolder}\" ");
+    }
+
+    // A package path that is a directory must not end with a backslash. On Linux the backslash is not a directory separator,
+    // so the file name is appended after it, and the package gets entries with a double slash (e.g. tools//NuSeal_x.dll).
+    [Theory]
+    [InlineData("src/NuSeal/build/NuSeal.targets")]
+    [InlineData("src/NuSeal/NuSeal.csproj")]
+    [InlineData("README.md")]
+    [InlineData("readme-nuget.md")]
+    public void PackagePaths_DoNotEndWithBackslash(string file)
+    {
+        var content = File.ReadAllText(Path.Combine(GetRepositoryRoot(), file));
+
+        var packagePaths = System.Text.RegularExpressions.Regex.Matches(content, "PackagePath=\"([^\"]*)\"").Select(x => x.Groups[1].Value).ToArray();
+
+        packagePaths.Should().NotBeEmpty();
+        packagePaths.Should().NotContain(x => x.EndsWith('\\'));
     }
 
     private static string GetRepositoryRoot([System.Runtime.CompilerServices.CallerFilePath] string callerFilePath = "")
