@@ -38,6 +38,20 @@ public sealed class FileUtils_TryGetLicenseTests : IDisposable
         licenseFile.Location.Should().Be(licenseFilePath);
     }
 
+    // The license is validated before the build; the output directory may not exist yet.
+    [Fact]
+    public void ReturnsTrue_GivenLicenseFileInParentDirectory_AndDirectoryThatDoesNotExist()
+    {
+        var licenseFilePath = Path.Combine(_testRootDirectory, $"{_productName}.lic");
+        File.WriteAllText(licenseFilePath, "license-content");
+        var targetAssemblyPath = Path.Combine(_subDirectory, "bin", "Release", "net10.0", "TargetAssembly.dll");
+
+        var result = FileUtils.TryGetLicense(targetAssemblyPath, _productName, out var licenseFile);
+
+        result.Should().BeTrue();
+        licenseFile!.Location.Should().Be(licenseFilePath);
+    }
+
     [Fact]
     public void ReturnsFalse_GivenNoLicenseFile()
     {
