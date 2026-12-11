@@ -29,7 +29,7 @@ jobs:
       run: dotnet test ci.slnf --configuration Release --no-build --no-restore
 
     - name: Pack
-      run: dotnet pack ci.slnf --configuration Release --no-build --no-restore --output .
+      run: dotnet pack src/NuSeal/NuSeal.csproj --configuration Release --no-build --no-restore --output ./packages
       
     - name: NuGet login (trusted publishing)
       uses: NuGet/login@v1
@@ -38,4 +38,4 @@ jobs:
         user: fiseni
 
     - name: Push to NuGet
-      run: dotnet nuget push "NuSeal.0.*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push "./packages/*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
