@@ -187,7 +187,7 @@ It alters the behavior when no valid license is found.
 ### 2. Validation Scope
 Depending on the nature of the library and the business model, authors may want a different strategy where even transitive consumers are required to have a license.
   - `Direct` (default): The assets are packed only to `build` directory. Only projects that directly consume the protected package will be validated for licenses.
-  - `Transitive`: The assets are packed to `buildTransitive` and `build` directories. The `build` is necessary to support projects using `packages.config`. The assets will flow to all consumers, direct and transitive. For this scope, to avoid cluttering the build for large solutions, we're constraining the validation to only executable assemblies.
+  - `Transitive`: The assets are packed to `buildTransitive` and `build` directories. The `build` is necessary to support projects using `packages.config`. The assets will flow to all consumers, direct and transitive. For this scope, to avoid cluttering the build for large solutions, we're constraining the validation to only executable assemblies. The projects that use `packages.config` are the exception; the assets don't flow there, so every project where the package is installed is validated.
 
 ```xml
 <PropertyGroup>
@@ -198,9 +198,9 @@ Depending on the nature of the library and the business model, authors may want 
 ### 3. Validation Condition
 The generated target, depending on the validation scope, may or may not include a condition.
   - `Direct` (default): No condition is applied. All projects that directly consume the protected package will be validated for licenses.
-  - `Transitive`: The target includes a condition to only validate executable assemblies.
+  - `Transitive`: The target includes a condition to only validate executable assemblies, and the projects that use `packages.config` (these are not PackageReference projects).
     ```xml
-    Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'"
+    Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference'"
     ```
 The authors may alter this behavior and specify their custom condition as follows. If defined, it will be applied regardless of the scope.
 

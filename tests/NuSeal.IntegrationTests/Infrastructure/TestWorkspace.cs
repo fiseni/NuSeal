@@ -149,7 +149,90 @@ public sealed class TestWorkspace : IDisposable
               </ItemGroup>
             </Project>
             """);
-        File.WriteAllText(Path.Combine(directory, "Program.cs"), $"namespace {name}{Environment.NewLine}{{{Environment.NewLine}    public static class Program{Environment.NewLine}    {{{Environment.NewLine}        public static void Main() {{ }}{Environment.NewLine}    }}{Environment.NewLine}}}{Environment.NewLine}");
+        WriteProgram(directory, name);
+
+        return new ConsumerProject(name, directory, projectFile);
+    }
+
+    // The directory of a solution whose projects use packages.config. The packages are installed in its `packages` directory.
+    public string CreatePackagesConfigSolution()
+    {
+        var directory = Path.Combine(Root, "packagesconfig", $"ItSolution{++_counter}");
+        Directory.CreateDirectory(directory);
+
+        File.WriteAllText(Path.Combine(directory, "nuget.config"), """
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <config>
+                <add key="repositoryPath" value="packages" />
+              </config>
+            </configuration>
+            """);
+
+        return directory;
+    }
+
+    // An old-style .NET Framework project of an end user (not an SDK-style project). The protected package is installed with packages.config;
+    // the project file imports the assets of the package from the `packages` directory, the way Visual Studio writes it when the package is installed.
+    // Only MSBuild.exe builds these projects.
+    public ConsumerProject CreatePackagesConfigProject(string solutionDirectory, string? packageId, string outputType = "Exe", ConsumerProject? projectReference = null)
+    {
+        var name = $"ItConsumer{++_counter}";
+        var directory = Path.Combine(solutionDirectory, name);
+        var projectFile = Path.Combine(directory, $"{name}.csproj");
+        Directory.CreateDirectory(directory);
+
+        var propsImport = "";
+        var targetsImport = "";
+        var packageReference = "";
+        if (packageId is not null)
+        {
+            var packageDirectory = $@"..\packages\{packageId}.{Version}";
+            propsImport = $"<Import Project=\"{packageDirectory}\\build\\{packageId}.props\" Condition=\"Exists('{packageDirectory}\\build\\{packageId}.props')\" />";
+            targetsImport = $"<Import Project=\"{packageDirectory}\\build\\{packageId}.targets\" Condition=\"Exists('{packageDirectory}\\build\\{packageId}.targets')\" />";
+            packageReference = $"<Reference Include=\"{packageId}\"><HintPath>{packageDirectory}\\lib\\netstandard2.0\\{packageId}.dll</HintPath></Reference>";
+
+            File.WriteAllText(Path.Combine(directory, "packages.config"), $"""
+                <?xml version="1.0" encoding="utf-8"?>
+                <packages>
+                  <package id="{packageId}" version="{Version}" targetFramework="net48" />
+                </packages>
+                """);
+        }
+
+        var projectReferenceItem = projectReference is null
+            ? ""
+            : $"<ProjectReference Include=\"..\\{projectReference.Name}\\{projectReference.Name}.csproj\" />";
+
+        File.WriteAllText(projectFile, $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+              {propsImport}
+              <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+              <PropertyGroup>
+                <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+                <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+                <ProjectGuid>{Guid.NewGuid():B}</ProjectGuid>
+                <OutputType>{outputType}</OutputType>
+                <RootNamespace>{name}</RootNamespace>
+                <AssemblyName>{name}</AssemblyName>
+                <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+                <OutputPath>bin\$(Configuration)\</OutputPath>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="System" />
+                {packageReference}
+                {projectReferenceItem}
+              </ItemGroup>
+              <ItemGroup>
+                <Compile Include="Program.cs" />
+              </ItemGroup>
+              <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+              {targetsImport}
+            </Project>
+            """);
+        // The program uses a type of the package. If the package was not restored, the build fails; it doesn't pass just because nothing was imported.
+        WriteProgram(directory, name, packageId is null ? "" : $"System.Console.WriteLine(typeof({packageId}.Class1));");
 
         return new ConsumerProject(name, directory, projectFile);
     }
@@ -180,7 +263,7 @@ public sealed class TestWorkspace : IDisposable
     {
         return host == BuildHost.Dotnet
             ? Run("dotnet", ["build", projectFile, "-v:m", "-nologo", "-tl:off"], environment)
-            : Run(BuildHosts.MSBuildExePath!, [projectFile, "-restore", "-v:m", "-nologo", "-nodeReuse:false"], environment);
+            : Run(BuildHosts.MSBuildExePath!, [projectFile, "-restore", "-p:RestorePackagesConfig=true", "-v:m", "-nologo", "-nodeReuse:false"], environment);
     }
 
     public BuildResult Clean(BuildHost host, string projectFile)
@@ -370,6 +453,19 @@ public sealed class TestWorkspace : IDisposable
         {
             return new BuildResult(command, process.ExitCode, output.ToString());
         }
+    }
+
+    private static void WriteProgram(string directory, string name, string statement = "")
+    {
+        File.WriteAllText(Path.Combine(directory, "Program.cs"), $$"""
+            namespace {{name}}
+            {
+                public static class Program
+                {
+                    public static void Main() { {{statement}} }
+                }
+            }
+            """);
     }
 
     private static void CopyDirectory(string source, string destination)
