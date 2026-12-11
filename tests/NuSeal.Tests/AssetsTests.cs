@@ -49,7 +49,7 @@ public sealed class AssetsTests : IDisposable
 
     [Theory]
     [InlineData("Warning", "Direct", null, "")]
-    [InlineData("Error", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
+    [InlineData("Error", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference'\"")]
     [InlineData("Error", "Direct", "'#(OutputType)' == 'Exe' Or '#(OutputType)' == 'WinExe'", "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
     [InlineData("Warning", "Transitive", "'#(OutputType)' == 'Exe'", "Condition=\"'$(OutputType)' == 'Exe'\"")]
     public void GenerateTargets_ReturnUniqueAsset(string validationMode, string validationScope, string? condition, string expectedCondition)

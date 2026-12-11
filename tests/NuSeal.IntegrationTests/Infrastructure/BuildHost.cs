@@ -71,3 +71,15 @@ public static class BuildHosts
         }
     }
 }
+
+// A test that needs MSBuild.exe. It's skipped where MSBuild.exe is not available (e.g. on Linux).
+public sealed class MSBuildExeFactAttribute : FactAttribute
+{
+    public MSBuildExeFactAttribute()
+    {
+        if (BuildHosts.MSBuildExePath is null)
+        {
+            Skip = "MSBuild.exe is not available on this machine.";
+        }
+    }
+}

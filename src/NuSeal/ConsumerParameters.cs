@@ -37,7 +37,7 @@ internal class ConsumerParameters
         CustomCondition = conditionExpression;
         if (conditionExpression is null && Options.ValidationScope == NuSealValidationScope.Transitive)
         {
-            conditionExpression = "'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'";
+            conditionExpression = TransitiveScopeCondition;
         }
 
         var licenseConditions = pems
@@ -55,6 +55,13 @@ internal class ConsumerParameters
             ? $"Condition=\"{EscapeXmlAttribute(string.Join(" And ", conditions))}\""
             : "";
     }
+
+    // The condition of the validation for the transitive scope, unless the author defines one.
+    // The assets flow to all projects that consume the package, directly or transitively, so only the executables are validated.
+    // That holds for the projects that use PackageReference. With packages.config nothing flows; the assets are imported only
+    // into the projects where the package is installed, and those are validated whatever their output type is.
+    // Otherwise a package installed only in a class library would never be validated.
+    internal const string TransitiveScopeCondition = "'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference'";
 
     public string OutputPath { get; }
     public string PackageId { get; }

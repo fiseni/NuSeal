@@ -39,7 +39,7 @@ public sealed class ConsumerParametersTests
 
         parameters.PropsFile.Should().BeNull();
         parameters.TargetsFile.Should().BeNull();
-        parameters.TargetCondition.Should().Be("Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"");
+        parameters.TargetCondition.Should().Be("Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference'\"");
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class ConsumerParametersTests
             bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be(
-            "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And '$(ProductLicense)' != 'AGPL-3.0' And '$(ProductLicense)' != 'MIT'\"");
+            "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference') And '$(ProductLicense)' != 'AGPL-3.0' And '$(ProductLicense)' != 'MIT'\"");
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class ConsumerParametersTests
             bannerOnInvalidLicense: null);
 
         parameters.TargetCondition.Should().Be(
-            "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And '$(Product1License)' != 'AGPL-3.0' And '$(Product1License)' != 'MIT' And '$(Product2License)' != 'GPL-3.0'\"");
+            "Condition=\"('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference') And '$(Product1License)' != 'AGPL-3.0' And '$(Product1License)' != 'MIT' And '$(Product2License)' != 'GPL-3.0'\"");
     }
 
     [Fact]
@@ -372,7 +372,7 @@ public sealed class ConsumerParametersTests
 
     [Theory]
     [InlineData(null, "Direct", null, "")]
-    [InlineData("  ", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'\"")]
+    [InlineData("  ", "Transitive", null, "Condition=\"'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(NuGetProjectStyle)' != 'PackageReference'\"")]
     [InlineData("'#(Version)' < '5' And '#(Company)' != 'R&D'", "Direct", "'$(Version)' < '5' And '$(Company)' != 'R&D'", "Condition=\"'$(Version)' &lt; '5' And '$(Company)' != 'R&amp;D'\"")]
     [InlineData("\"#(A.Contains(\"x\"))\"", "Transitive", "$(A.Contains(\"x\"))", "Condition=\"$(A.Contains(&quot;x&quot;))\"")]
     public void Constructor_SetsCustomConditionAsDefined_AndEscapesItInTargetCondition(string? condition, string validationScope, string? expectedCustomCondition, string expectedTargetCondition)
