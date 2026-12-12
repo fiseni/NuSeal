@@ -9,6 +9,7 @@ echo "ReportGenerator installed"
 fi
 
 find . -type d -name TestResults -exec rm -rf {} \; > /dev/null 2>&1
+find . -type d -name TestResultsReport -exec rm -rf {} \; > /dev/null 2>&1
 
 testtarget="$1"
 
@@ -17,10 +18,10 @@ testtarget="ci.slnf"
 fi
 
 dotnet build $testtarget --configuration Release
-dotnet test $testtarget --configuration Release --no-build --no-restore --collect:"XPlat Code Coverage;Format=opencover"
+dotnet test $testtarget --configuration Release --no-build --no-restore --coverlet
 
 reportgenerator \
-    -reports:tests/**/coverage.opencover.xml \
-    -targetdir:TestResults \
+    -reports:"TestResults/coverage.opencover.*.xml" \
+    -targetdir:TestResultsReport \
     -reporttypes:"Html;Badges;MarkdownSummaryGithub" \
     -assemblyfilters:-*Tests*

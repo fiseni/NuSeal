@@ -46,6 +46,7 @@ deleteTestResults()
 {
   echo "Deleting test and coverage artifacts...";
   find "$WorkingDir/" -type d -name "TestResults" -exec rm -rf {} \; > /dev/null 2>&1;
+  find "$WorkingDir/" -type d -name "TestResultsReport" -exec rm -rf {} \; > /dev/null 2>&1;
 }
 
 deleteLocalGitBranches()

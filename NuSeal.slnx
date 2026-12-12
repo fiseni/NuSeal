@@ -23,6 +23,8 @@
     <File Path="src/ProjectMetadata.props" />
     <File Path="src/ProjectMetadata.targets" />
     <File Path="tests/Directory.Build.props" />
+    <File Path="tests/testconfig.json" />
+    <File Path="tests/xunit.runner.json" />
   </Folder>
   <Folder Name="/_meta/Scripts/">
     <File Path="clean.sh" />

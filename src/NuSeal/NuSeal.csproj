@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <Import Project="..\ProjectMetadata.props" />
-  <Import Project="..\ProjectMetadata.targets" />
+  <Import Project="$(MSBuildThisFileDirectory)../ProjectMetadata.props" />
+  <Import Project="$(MSBuildThisFileDirectory)../ProjectMetadata.targets" />
 
   <PropertyGroup>
     <NuSealPackageToolsFolder>tools</NuSealPackageToolsFolder>
