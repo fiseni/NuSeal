@@ -327,3 +327,47 @@ The banner is part of the error (or the warning, depending on the [validation mo
 
 Note that the property is evaluated in your build, as any other MSBuild property; e.g. `$(PackageId)` in the example above is replaced with the ID of your package. In the end user's build the banner is a plain text, nothing in it is evaluated.
 
+## Errors and Warnings
+
+Every error, warning and message emitted by NuSeal has a code, so they can be identified and filtered.
+
+While building and packing the protected package (for package authors):
+
+Everything you define is validated, and the problems are reported together. Nothing is packed unless everything is valid.
+
+| Code | Severity | Description |
+|---|---|---|
+| NUSEAL001 | Warning | The `NuSeal` package reference is not marked with `PrivateAssets="all"`. |
+| NUSEAL002 | Error | The output path is empty. |
+| NUSEAL003 | Error | The `PackageId` property is not defined. |
+| NUSEAL004 | Error | No `NuSealPem` items are defined. |
+| NUSEAL005 | Error | The PEM file defined in `NuSealPem` doesn't exist. |
+| NUSEAL006 | Error | A `NuSealPem` item has no `ProductName` metadata. |
+| NUSEAL007 | Error | The PEM file contains something other than an RSA public key (e.g. the private key). |
+| NUSEAL008 | Error | The assets could not be generated due to an unexpected failure. |
+| NUSEAL009 | Error | A product name contains a character that is not allowed. |
+| NUSEAL010 | Error | An allowed license contains a character that is not allowed. |
+| NUSEAL011 | Error | The validation condition is not valid. It follows the error of MSBuild that states the reason. |
+| NUSEAL012 | Error | The `PackageId` is not a valid package ID. |
+| NUSEAL013 | Error | The value of `NuSealValidationMode` is not valid. The message states the available values. |
+| NUSEAL014 | Error | The value of `NuSealValidationScope` is not valid. The message states the available values. |
+| NUSEAL015 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` doesn't exist. |
+| NUSEAL016 | Error | The file defined in `NuSealIncludePropsFile` or `NuSealIncludeTargetsFile` is not a valid MSBuild file. |
+| NUSEAL017 | Error | The value of `NuSealPackAssets` is not valid. The message states the available values. |
+| NUSEAL018 | Error | The value of `NuSealConditionCheck` is not valid. The message states the available values. |
+
+While building a project that consumes the protected package (for end users):
+
+| Code | Severity | Description |
+|---|---|---|
+| NUSEAL101 | Error or Warning* | No license is found; neither a license file, nor the environment variable. The message states the expected names of both. |
+| NUSEAL102 | Error or Warning* | A license is found, but it's not valid (e.g. it's signed with another key, it's issued for another product, it's not valid yet, or it's not a license at all). The message states the path of the file, or the name of the environment variable. |
+| NUSEAL103 | Error or Warning* | The license has expired. |
+| NUSEAL104 | Warning | The license has expired, but it's within the grace period. |
+| NUSEAL105 | Message | The validation could not be performed due to an unexpected failure, and it was skipped. |
+| NUSEAL106 | Message | The validation was skipped, the validation task received invalid arguments. |
+
+\* An error by default, a warning if the author has set the [validation mode](#1-validation-mode) to `Warning`.
+
+## Give a Star! :star:
+If you like or are using this project please give it a star. Thanks!
