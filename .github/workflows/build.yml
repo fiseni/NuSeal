@@ -30,6 +30,7 @@ jobs:
     - name: Pack
       run: dotnet pack ci.slnf -c Release --no-restore --no-build --output ./packages
     - name: ReportGenerator
+      if: runner.os == 'Linux'
       uses: danielpalme/ReportGenerator-GitHub-Action@5.6.3
       with:
         reports: TestResults/coverage.opencover.*.xml
@@ -37,9 +38,11 @@ jobs:
         reporttypes: 'Html;Badges;MarkdownSummaryGithub'
         assemblyfilters: -*Tests*
     - name: Publish coverage report in build summary
+      if: runner.os == 'Linux'
       run: cat '${{ runner.temp }}'/coveragereport/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
       shell: bash
     - name: Create coverage-reports branch and push content
+      if: runner.os == 'Linux'
       run: |
         git fetch
         git checkout coverage-reports || git checkout --orphan coverage-reports
