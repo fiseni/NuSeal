@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/**'
 
 jobs:
   # The tests include the integration tests. They pack NuSeal from the source, pack protected packages with it, and build projects that consume them.
