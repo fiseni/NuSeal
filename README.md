@@ -6,8 +6,6 @@
 
 &nbsp; [![Coverage](https://nuseal.fiseni.com/badge_combined.svg)](https://nuseal.fiseni.com)
 
-&nbsp; 
-
 ---
 NuSeal provides the infrastructure for creating and validating NuGet package licenses. The validation occurs during build time (offline), preventing unauthorized use of your packages. It's designed to be generic while allowing each author to set their own public key and license policies.
 
