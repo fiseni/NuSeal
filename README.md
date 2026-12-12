@@ -2,7 +2,9 @@
 
 &nbsp; [![NuGet](https://img.shields.io/nuget/v/NuSeal.svg)](https://www.nuget.org/packages/NuSeal)
 
-&nbsp; [![Actions Status](https://github.com/fiseni/NuSeal/actions/workflows/ci.yml/badge.svg)](https://github.com/fiseni/NuSeal/actions/workflows/ci.yml)
+&nbsp; [![Actions Status](https://github.com/fiseni/NuSeal/actions/workflows/build.yml/badge.svg)](https://github.com/fiseni/NuSeal/actions/workflows/build.yml)
+
+&nbsp; [![Coverage](https://nuseal.fiseni.com/badge_combined.svg)](https://nuseal.fiseni.com)
 
 &nbsp; 
 
