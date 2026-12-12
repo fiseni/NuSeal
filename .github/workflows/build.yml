@@ -26,6 +26,30 @@ jobs:
     - name: Build
       run: dotnet build ci.slnf -c Release
     - name: Test
-      run: dotnet test ci.slnf -c Release --no-restore --no-build
+      run: dotnet test ci.slnf -c Release --no-restore --no-build --coverlet
     - name: Pack
       run: dotnet pack ci.slnf -c Release --no-restore --no-build --output ./packages
+    - name: ReportGenerator
+      uses: danielpalme/ReportGenerator-GitHub-Action@5.6.3
+      with:
+        reports: TestResults/coverage.opencover.*.xml
+        targetdir: ${{ runner.temp }}/coveragereport
+        reporttypes: 'Html;Badges;MarkdownSummaryGithub'
+        assemblyfilters: -*Tests*
+    - name: Publish coverage report in build summary
+      run: cat '${{ runner.temp }}'/coveragereport/SummaryGithub.md >> $GITHUB_STEP_SUMMARY
+      shell: bash
+    - name: Create coverage-reports branch and push content
+      run: |
+        git fetch
+        git checkout coverage-reports || git checkout --orphan coverage-reports
+        git reset --hard
+        git clean -fd
+        cp -rp '${{ runner.temp }}'/coveragereport/* ./
+        echo "nuseal.fiseni.com" > CNAME
+        git config user.name github-actions
+        git config user.email github-actions@github.com
+        git add .
+        git commit -m "Update coverage reports [skip ci]" || echo "No changes to commit"
+        git push origin coverage-reports --force
+      shell: bash
