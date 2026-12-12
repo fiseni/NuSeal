@@ -367,7 +367,7 @@ While building a project that consumes the protected package (for end users):
 | NUSEAL105 | Message | The validation could not be performed due to an unexpected failure, and it was skipped. |
 | NUSEAL106 | Message | The validation was skipped, the validation task received invalid arguments. |
 
-\* An error by default, a warning if the author has set the [validation mode](#1-validation-mode) to `Warning`.
+*An error by default, a warning if the author has set the [validation mode](#1-validation-mode) to `Warning`.
 
 ## Give a Star! :star:
 If you like or are using this project please give it a star. Thanks!
