@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace IntegrationTests;
@@ -75,7 +76,9 @@ public static class BuildHosts
 // A test that needs MSBuild.exe. It's skipped where MSBuild.exe is not available (e.g. on Linux).
 public sealed class MSBuildExeFactAttribute : FactAttribute
 {
-    public MSBuildExeFactAttribute()
+    public MSBuildExeFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1) : base(sourceFilePath, sourceLineNumber)
     {
         if (BuildHosts.MSBuildExePath is null)
         {

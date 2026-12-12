@@ -4,6 +4,7 @@
     "projects": [
       "src\\NuSeal\\NuSeal.csproj",
       "src\\NuSeal.Generator\\NuSeal.Generator.csproj",
+      "tests\\NuSeal.IntegrationTests\\NuSeal.IntegrationTests.csproj",
       "tests\\NuSeal.Tests\\NuSeal.Tests.csproj"
     ]
   }

@@ -11,19 +11,27 @@
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
-    <File Path="clean.sh" />
     <File Path="CODE_OF_CONDUCT.md" />
-    <File Path="coverage.sh" />
-    <File Path="Directory.Packages.props" />
     <File Path="exclusion.dic" />
     <File Path="LICENSE.txt" />
     <File Path="nuget.config" />
     <File Path="readme-nuget.md" />
     <File Path="README.md" />
+  </Folder>
+  <Folder Name="/_meta/Props/">
+    <File Path="Directory.Packages.props" />
     <File Path="src/ProjectMetadata.props" />
     <File Path="src/ProjectMetadata.targets" />
+    <File Path="tests/Directory.Build.props" />
+    <File Path="tests/testconfig.json" />
+    <File Path="tests/xunit.runner.json" />
+  </Folder>
+  <Folder Name="/_meta/Scripts/">
+    <File Path="clean.sh" />
+    <File Path="coverage.sh" />
   </Folder>
   <Folder Name="/_meta/workflows/">
+    <File Path=".github/workflows/build.yml" />
     <File Path=".github/workflows/ci.yml" />
     <File Path=".github/workflows/release-nuseal-generator.yml" />
     <File Path=".github/workflows/release-nuseal.yml" />
