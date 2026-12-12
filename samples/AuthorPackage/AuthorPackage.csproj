@@ -13,8 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <NuSealPem Include="public_key.pem" ProductName="YourProductName" AllowedLicenses="AGPL-3.0;MIT" />
-    <NuSealPem Include="public_key.pem" ProductName="YourBundleName" AllowedLicenses="AGPL-3.0;MIT" />
+    <NuSealPem Include="public_key.pem" ProductName="YourProductName" />
+    <NuSealPem Include="public_key.pem" ProductName="YourBundleName" />
   </ItemGroup>
 
   <PropertyGroup>
